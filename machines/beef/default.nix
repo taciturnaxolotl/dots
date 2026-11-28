@@ -44,6 +44,8 @@
   system.activationScripts.postActivation.text = ''
     echo "beef: high power mode on AC" >&2
     /usr/bin/pmset -c powermode 2 || true
+    /usr/libexec/ApplicationFirewall/socketfilterfw --add ${pkgs.stoker}/bin/stoker >/dev/null 2>&1 || true
+    /usr/libexec/ApplicationFirewall/socketfilterfw --unblockapp ${pkgs.stoker}/bin/stoker >/dev/null 2>&1 || true
   '';
 
   # caffeinate so the lid can be shut

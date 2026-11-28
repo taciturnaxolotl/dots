@@ -1151,7 +1151,9 @@ in
       };
       nodes = {
         prattle = {
-          address = "prattle:7421";
+          # Use MagicDNS FQDN so prattle resolves its Tailscale IP instead of
+          # NixOS's /etc/hosts entry (127.0.0.2), which stoker-agent does not bind.
+          address = "prattle.forest-regulus.ts.net:7421";
           system = "x86_64-linux";
           platform = "nixos";
           flake_attr = "nixosConfigurations.prattle";
