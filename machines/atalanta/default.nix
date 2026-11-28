@@ -69,11 +69,8 @@
     pkgs.calc
     pkgs.nh
     pkgs.vhs
-    pkgs.stoker
     inputs.soapdump.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
-
-  environment.variables.STOKER_COORDINATOR = "prattle:7420";
 
   age.secrets = {
     wakatime = {

@@ -926,17 +926,5 @@ in
     MaxRetentionSec=14day
   '';
 
-  services.stoker-agent = {
-    enable = true;
-    settings = {
-      two_stage = true;
-      auth = {
-        mode = "tailscale";
-        allowed_nodes = [ "prattle" ];
-        read_allowed_users = [ "vxvf8cpypq@privaterelay.appleid.com" ];
-      };
-    };
-  };
-
   system.stateVersion = "23.05";
 }

@@ -1,8 +1,28 @@
 { config, lib, ... }:
+let
+  stoker = import ../../lib/stoker.nix;
+in
 {
-  # Darwin half of modules/nixos/nix-cache.nix. Server-only: off the tailnet
-  # every nix command pays ~30s of substituter retries, which a laptop can't.
+  # Darwin half of modules/nixos/nix-cache.nix and modules/nixos/services/stoker.nix.
+  # Server-only: off the tailnet every nix command pays ~30s of substituter retries.
   config = lib.mkMerge [
+    {
+      services.stoker-agent = {
+        enable = true;
+        settings.auth = {
+          mode = "tailscale";
+          allowed_nodes = [ stoker.coordinator ];
+          read_allowed_users = stoker.adminUsers;
+        };
+      };
+
+      # Remove once stoker flake input includes the upstream socketfilterfw hook.
+      system.activationScripts.postActivation.text = lib.mkAfter ''
+        /usr/libexec/ApplicationFirewall/socketfilterfw --add ${lib.escapeShellArg (lib.getExe config.services.stoker-agent.package)} >/dev/null 2>&1 || true
+        /usr/libexec/ApplicationFirewall/socketfilterfw --unblockapp ${lib.escapeShellArg (lib.getExe config.services.stoker-agent.package)} >/dev/null 2>&1 || true
+      '';
+    }
+
     (lib.mkIf config.nix.enable {
       nix.settings = {
         extra-substituters = [ "http://prattle:8091/dots" ];

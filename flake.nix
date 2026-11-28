@@ -224,6 +224,11 @@
         tangled.nixosModules.spindle
       ];
 
+      stokerModules = [
+        stoker.nixosModules.coordinator
+        stoker.nixosModules.agent
+      ];
+
       deployRsLib =
         system:
         (import nixpkgs-unstable {
@@ -245,34 +250,37 @@
       nixosConfigurations = {
         prattle = nixpkgs.lib.nixosSystem {
           specialArgs = { inherit inputs; };
-          modules = tangledModules ++ [
-            stoker.nixosModules.coordinator
-            stoker.nixosModules.agent
-            inputs.disko.nixosModules.disko
-            agenix.nixosModules.default
-            inputs.nixos-facter-modules.nixosModules.facter
-            inputs.nixarr.nixosModules.default
-            { config.facter.reportPath = ./machines/prattle/facter.json; }
-            overlaysModule
-            registryModule
-            (homeManagerModule home-manager.nixosModules.home-manager)
-            ./machines/prattle
-          ];
+          modules =
+            tangledModules
+            ++ stokerModules
+            ++ [
+              inputs.disko.nixosModules.disko
+              agenix.nixosModules.default
+              inputs.nixos-facter-modules.nixosModules.facter
+              inputs.nixarr.nixosModules.default
+              { config.facter.reportPath = ./machines/prattle/facter.json; }
+              overlaysModule
+              registryModule
+              (homeManagerModule home-manager.nixosModules.home-manager)
+              ./machines/prattle
+            ];
         };
 
         terebithia = nixpkgs.lib.nixosSystem {
           specialArgs = { inherit inputs; };
-          modules = tangledModules ++ [
-            stoker.nixosModules.agent
-            inputs.disko.nixosModules.disko
-            agenix.nixosModules.default
-            inputs.nixos-facter-modules.nixosModules.facter
-            { config.facter.reportPath = ./machines/terebithia/facter.json; }
-            overlaysModule
-            registryModule
-            (homeManagerModule home-manager.nixosModules.home-manager)
-            ./machines/terebithia
-          ];
+          modules =
+            tangledModules
+            ++ stokerModules
+            ++ [
+              inputs.disko.nixosModules.disko
+              agenix.nixosModules.default
+              inputs.nixos-facter-modules.nixosModules.facter
+              { config.facter.reportPath = ./machines/terebithia/facter.json; }
+              overlaysModule
+              registryModule
+              (homeManagerModule home-manager.nixosModules.home-manager)
+              ./machines/terebithia
+            ];
         };
 
         iso-x86_64 = nixpkgs.lib.nixosSystem {

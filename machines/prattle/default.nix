@@ -1133,61 +1133,7 @@ in
     settings.listen = "[::]:8091";
   };
 
-  # ── Stoker (warm-store fleet deployer) ────────────────────────────────
-  # Lets the coordinator evaluate aarch64-linux configs with IFDs (e.g. knot-rs
-  # on terebithia) natively via binfmt; actual builds still run on the target.
-  boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
-
-  services.stoker-coordinator = {
-    enable = true;
-    settings = {
-      repo_url = "https://github.com/taciturnaxolotl/dots.git";
-      default_branch = "main";
-      auth = {
-        mode = "tailscale";
-        allowed_tags = [ "tag:deploy" ];
-        allowed_users = [ "vxvf8cpypq@privaterelay.appleid.com" ];
-        allow_all_tailnet_read = true;
-      };
-      nodes = {
-        prattle = {
-          # Use MagicDNS FQDN so prattle resolves its Tailscale IP instead of
-          # NixOS's /etc/hosts entry (127.0.0.2), which stoker-agent does not bind.
-          address = "prattle.forest-regulus.ts.net:7421";
-          system = "x86_64-linux";
-          platform = "nixos";
-          flake_attr = "nixosConfigurations.prattle";
-          role = "builder";
-        };
-        beef = {
-          address = "beef:7421";
-          system = "aarch64-darwin";
-          platform = "darwin";
-          flake_attr = "darwinConfigurations.beef";
-          role = "builder";
-        };
-        terebithia = {
-          address = "terebithia:7421";
-          system = "aarch64-linux";
-          platform = "nixos";
-          flake_attr = "nixosConfigurations.terebithia";
-          role = "builder";
-        };
-      };
-    };
-  };
-
-  services.stoker-agent = {
-    enable = true;
-    settings = {
-      two_stage = true;
-      auth = {
-        mode = "tailscale";
-        allowed_nodes = [ "prattle" ];
-        read_allowed_users = [ "vxvf8cpypq@privaterelay.appleid.com" ];
-      };
-    };
-  };
+  atelier.stoker.coordinator = true;
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
