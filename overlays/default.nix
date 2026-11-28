@@ -17,6 +17,7 @@ in
 
   terminal-wakatime = fromInput "terminal-wakatime";
   wakatime-ls = fromInput "wakatime-ls";
+  stoker = fromInput "stoker";
 
   # spicetify-nix's extension and theme sets, for programs.spicetify.
   spicePkgs = inputs.spicetify-nix.legacyPackages.${prev.stdenv.hostPlatform.system};

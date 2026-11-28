@@ -27,6 +27,17 @@
   # Open-source tailscaled, not the app: only it can serve Tailscale SSH, which CI deploys over.
   services.tailscale.enable = true;
 
+  services.stoker-agent = {
+    enable = true;
+    settings = {
+      auth = {
+        mode = "tailscale";
+        allowed_nodes = [ "prattle" ];
+        read_allowed_users = [ "vxvf8cpypq@privaterelay.appleid.com" ];
+      };
+    };
+  };
+
   # Sustained compute on an M3 Max: high power mode keeps the performance cores
   # from being wound down under long load. nix-darwin has no option for it, and
   # the setting is per-power-source, so it is applied directly.

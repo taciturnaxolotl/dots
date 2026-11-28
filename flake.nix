@@ -146,6 +146,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    stoker = {
+      url = "git+https://tangled.org/dunkirk.sh/stoker";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
+
   };
 
   outputs =
@@ -159,6 +164,7 @@
       nix-darwin,
       deploy-rs,
       tangled,
+      stoker,
       ...
     }@inputs:
     let
@@ -240,6 +246,8 @@
         prattle = nixpkgs.lib.nixosSystem {
           specialArgs = { inherit inputs; };
           modules = tangledModules ++ [
+            stoker.nixosModules.coordinator
+            stoker.nixosModules.agent
             inputs.disko.nixosModules.disko
             agenix.nixosModules.default
             inputs.nixos-facter-modules.nixosModules.facter
@@ -255,6 +263,7 @@
         terebithia = nixpkgs.lib.nixosSystem {
           specialArgs = { inherit inputs; };
           modules = tangledModules ++ [
+            stoker.nixosModules.agent
             inputs.disko.nixosModules.disko
             agenix.nixosModules.default
             inputs.nixos-facter-modules.nixosModules.facter
@@ -303,6 +312,7 @@
           system = "aarch64-darwin";
           specialArgs = { inherit inputs; };
           modules = [
+            stoker.darwinModules.agent
             (homeManagerModule home-manager.darwinModules.home-manager)
             agenix.darwinModules.default
             overlaysModule

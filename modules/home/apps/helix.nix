@@ -65,7 +65,7 @@
       extraPackages = with pkgs; [
         clang-tools # clangd
         cmake-language-server # neocmakelsp
-        omnisharp-roslyn # OmniSharp
+        unstable.omnisharp-roslyn # OmniSharp (26.05's dotnet-stage0-vmr fails on aarch64-darwin)
         gopls
         jdt-language-server # jdtls
         typescript-language-server
