@@ -1,3 +1,5 @@
 .crush
 .DS_Store
 result
+__pycache__/
+*.pyc

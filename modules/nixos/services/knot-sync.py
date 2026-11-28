@@ -164,14 +164,35 @@ def short(ref):
     return ref.removeprefix("refs/heads/")
 
 
+def rejection_reason(summary):
+    """Strip git's `[remote rejected] (...)` wrapper down to the bare reason."""
+    remote = summary.startswith("[remote rejected]")
+    text = summary.removeprefix("[remote rejected]").removeprefix("[rejected]").strip()
+    if text.startswith("(") and text.endswith(")"):
+        text = text[1:-1].strip()
+    return remote, text
+
+
 def render(where, pushed):
     yield f"{DIM}mirrored to {where}{RESET}"
+    rejected = {}
     for ref in pushed.refs:
         if ref.flag == "!":
-            yield f"  {YELLOW}{short(ref.name)}{RESET} {DIM}left alone on GitHub ({ref.summary}){RESET}"
+            key = rejection_reason(ref.summary)
+            rejected.setdefault(key, []).append(short(ref.name))
         elif ref.flag != "=":
             color = RED if ref.flag == "-" else GREEN
             yield f"  {color}{short(ref.name)}{RESET} {DIM}{ref.summary.split(' (')[0]}{RESET}"
+    for (remote, reason), names in rejected.items():
+        verb = "rejected by GitHub" if remote else "left alone on GitHub"
+        joined = f"{DIM}, {RESET}".join(f"{YELLOW}{name}{RESET}" for name in names)
+        if not reason:
+            yield f"  {joined} {DIM}{verb}{RESET}"
+        elif len(reason) <= 40:
+            yield f"  {joined} {DIM}{verb} ({reason}){RESET}"
+        else:
+            yield f"  {joined} {DIM}{verb}:{RESET}"
+            yield f"    {DIM}{reason}{RESET}"
     for remark in pushed.remarks[:8]:
         yield f"  {DIM}{remark}{RESET}"
 
