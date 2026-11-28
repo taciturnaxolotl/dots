@@ -1167,10 +1167,10 @@ in
 
   # softdog, since BIOS 2.2.0 locks iTCO's NO_REBOOT and has no watchdog token.
   # Catches hung userspace and shutdowns; hard lockups go through hardlockup_panic.
-  systemd.watchdog = {
-    device = "/dev/watchdog0";
-    runtimeTime = "60s";
-    rebootTime = "10min";
+  systemd.settings.Manager = {
+    WatchdogDevice = "/dev/watchdog0";
+    RuntimeWatchdogSec = "60s";
+    RebootWatchdogSec = "10min";
   };
 
   # avoid little fingers messing with the power button
