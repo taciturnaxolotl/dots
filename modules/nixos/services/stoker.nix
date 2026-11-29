@@ -1,4 +1,9 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   stoker = import ../../../lib/stoker.nix;
   targets = builtins.fromJSON (builtins.readFile ../../../lib/deploy-targets.json);
@@ -13,10 +18,14 @@ in
       # Every push to main lands a new generation; nh.clean prunes the store, this caps /boot.
       boot.loader.systemd-boot.configurationLimit = lib.mkDefault 20;
 
+      age.secrets.attic-push.file = ../../../secrets/attic-push.age;
+
       services.stoker-agent = {
         enable = true;
+        environmentFile = config.age.secrets.attic-push.path;
         settings = {
           two_stage = true;
+          cache_push_cmd = [ (lib.getExe (stoker.cachePush pkgs)) ];
           auth = {
             mode = "tailscale";
             allowed_nodes = [ stoker.coordinator ];
@@ -35,6 +44,7 @@ in
         settings = {
           repo_url = stoker.repoUrl;
           default_branch = "main";
+          push_cache_on_local_build = true;
           auth = {
             mode = "tailscale";
             allowed_tags = stoker.deployTags;

@@ -22,7 +22,6 @@ jobs:
     outputs:
       deploy: ${{ steps.set.outputs.deploy }}
       docs: ${{ steps.set.outputs.docs }}
-      inputs: ${{ steps.set.outputs.inputs }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -35,7 +34,7 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           if [ "$EVENT" = "workflow_dispatch" ]; then
-            deploy=true docs=true inputs=true
+            deploy=true docs=true
           else
             if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
               changed=$(git diff --name-only "${SHA}~1" "$SHA" 2>/dev/null || git ls-files)
@@ -57,55 +56,10 @@ jobs:
             if match '^(flake\.nix|flake\.lock|modules/|lib/|secrets/|packages/|docs/)'; then
               docs=true
             fi
-
-            # Input trees only move when the lock does.
-            inputs=false
-            if match '^flake\.lock$'; then
-              inputs=true
-            fi
           fi
 
           echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
           echo "docs=$docs" >> "$GITHUB_OUTPUT"
-          echo "inputs=$inputs" >> "$GITHUB_OUTPUT"
-
-  # Mirror flake input trees onto the tailnet. Their nars are the
-  # rarely-requested corner of cache.nixos.org: 300-420 KB/s cold, 26-52 MB/s warm.
-  cache-inputs:
-    needs: changes
-    if: needs.changes.outputs.inputs == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@v3
-
-      - name: Setup Tailscale
-        uses: tailscale/github-action@v4
-        with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
-          tags: tag:deploy
-          use-cache: "true"
-
-      - name: Mirror flake inputs into attic
-        env:
-          ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
-        run: |
-          set -euo pipefail
-          nix flake archive --json \
-            | jq -r '[.path] + [.. | objects | .path? // empty] | unique | .[]' \
-            > /tmp/input-paths.txt
-          [ -s /tmp/input-paths.txt ] || { echo "no input paths resolved"; exit 1; }
-          echo "mirroring $(wc -l < /tmp/input-paths.txt) input paths"
-
-          nix run nixpkgs#attic-client -- login prattle http://prattle:8091 "$ATTIC_TOKEN"
-          nix run nixpkgs#attic-client -- push \
-            --ignore-upstream-cache-filter \
-            --stdin dots < /tmp/input-paths.txt
 
   # Trigger warm-store fleet deploy via stoker coordinator on prattle.
   deploy:

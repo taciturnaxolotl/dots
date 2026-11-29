@@ -1,4 +1,9 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   stoker = import ../../lib/stoker.nix;
 in
@@ -12,12 +17,18 @@ in
       system.tools.darwin-uninstaller.enable = false;
       home-manager.sharedModules = [ { manual.manpages.enable = false; } ];
 
+      age.secrets.attic-push.file = ../../secrets/attic-push.age;
+
       services.stoker-agent = {
         enable = true;
-        settings.auth = {
-          mode = "tailscale";
-          allowed_nodes = [ stoker.coordinator ];
-          read_allowed_users = stoker.adminUsers;
+        environmentFile = config.age.secrets.attic-push.path;
+        settings = {
+          cache_push_cmd = [ (lib.getExe (stoker.cachePush pkgs)) ];
+          auth = {
+            mode = "tailscale";
+            allowed_nodes = [ stoker.coordinator ];
+            read_allowed_users = stoker.adminUsers;
+          };
         };
       };
     }

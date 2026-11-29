@@ -173,13 +173,13 @@ formatter.aarch64-darwin = nixpkgs.legacyPackages.aarch64-darwin.nixfmt-tree;
 
 ## CI/CD
 
-**Servers (terebithia, prattle, beef)**: `.github/workflows/deploy.yaml` — triggers on push to `main`, gated on which paths changed, and runs `stoker deploy --rev <sha>` against the coordinator on prattle (`modules/nixos/services/stoker.nix`, settings in `lib/stoker.nix`). `lib/deploy-targets.json` (node → platform) is the one list of deploy targets, so adding a server is one line there. The coordinator evaluates every host from a warm checkout, skips unchanged ones, and each host's agent builds and activates its own system with a confirm-or-roll-back watchdog. CI downloads the stoker CLI prerelease matching the stoker rev in `flake.lock` (`main-<short sha>`), falling back to a Nix build. Docs build/publish follows a successful deploy.
+**Servers (terebithia, prattle, beef)**: `.github/workflows/deploy.yaml` — triggers on push to `main`, gated on which paths changed, and runs `stoker deploy --rev <sha>` against the coordinator on prattle (`modules/nixos/services/stoker.nix`, settings in `lib/stoker.nix`). `lib/deploy-targets.json` (node → platform) is the one list of deploy targets, so adding a server is one line there. The coordinator evaluates every host from a warm checkout, skips unchanged ones, and each host's agent builds and activates its own system with a confirm-or-roll-back watchdog. After every build the agent pushes the result to prattle's attic (`dots` cache) with the push-scoped token in `secrets/attic-push.age`. CI downloads the stoker CLI prerelease matching the stoker rev in `flake.lock` (`main-<short sha>`), falling back to a Nix build. Docs build/publish follows a successful deploy.
 
 **Application services**: `.github/workflows/deploy-service.yml` — SSH over Tailscale to service user, git pull, `bun install`, `sudo systemctl restart <name>`. Service users can restart their own service (sudoers rule from mkService).
 
 **ISOs**: `.github/workflows/build-iso.yml`.
 
-`deploy.yaml` uses the `tag:deploy` Tailscale tag; the reusable service workflow uses `tag:ci`. CI needs `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `ATTIC_TOKEN`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as repo secrets.
+`deploy.yaml` uses the `tag:deploy` Tailscale tag; the reusable service workflow uses `tag:ci`. CI needs `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as repo secrets.
 
 ## Theming
 

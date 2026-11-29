@@ -126,6 +126,9 @@ in
   "atticd-env.age".publicKeys = [
     kierank
   ];
+  "attic-push.age".publicKeys = [
+    kierank
+  ];
   "smb-kierank.age".publicKeys = [
     kierank
   ];
