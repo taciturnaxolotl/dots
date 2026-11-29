@@ -115,6 +115,11 @@ jobs:
     timeout-minutes: 45
 
     steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: flake.lock
+          sparse-checkout-cone-mode: false
+
       - name: Setup Tailscale
         uses: tailscale/github-action@v4
         with:
@@ -123,14 +128,40 @@ jobs:
           tags: tag:deploy
           use-cache: "true"
 
+      # Use the CLI built from the exact stoker revision the fleet runs (pinned
+      # in flake.lock). Stoker's CI publishes every main commit as a
+      # main-<short sha> prerelease; give a fresh bump a few minutes to land.
       - name: Download stoker
+        id: stoker
         run: |
-          mkdir -p "$HOME/.local/bin"
-          curl -fsSL \
-            https://github.com/taciturnaxolotl/stoker/releases/latest/download/stoker-linux-amd64 \
-            -o "$HOME/.local/bin/stoker"
-          chmod +x "$HOME/.local/bin/stoker"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          rev=$(jq -r '.root as $r | .nodes[$r].inputs.stoker as $k | .nodes[$k].locked.rev' flake.lock)
+          base="https://github.com/taciturnaxolotl/stoker/releases/download/main-${rev::7}"
+          mkdir -p "$HOME/.local/bin" && cd "$HOME/.local/bin"
+          for attempt in $(seq 1 6); do
+            if curl -fsSL "$base/stoker-linux-amd64" -o stoker-linux-amd64 \
+              && curl -fsSL "$base/checksums.txt" -o checksums.txt; then
+              grep ' stoker-linux-amd64$' checksums.txt | sha256sum -c -
+              mv stoker-linux-amd64 stoker && chmod +x stoker
+              echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+              echo "found=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "prerelease main-${rev::7} not published yet (attempt $attempt/6)"
+            sleep 30
+          done
+          echo "::warning::no stoker prerelease for ${rev}; building it with Nix instead"
+          echo "found=false" >> "$GITHUB_OUTPUT"
+
+      - name: Install Nix
+        if: steps.stoker.outputs.found != 'true'
+        uses: DeterminateSystems/determinate-nix-action@v3
+
+      - name: Build stoker (fallback)
+        if: steps.stoker.outputs.found != 'true'
+        run: |
+          git sparse-checkout disable
+          nix build --inputs-from . stoker --out-link "$HOME/stoker"
+          echo "$HOME/stoker/bin" >> "$GITHUB_PATH"
 
       - name: Deploy fleet via stoker
         env:
