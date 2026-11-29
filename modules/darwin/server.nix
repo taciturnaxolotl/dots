@@ -15,19 +15,13 @@ in
           read_allowed_users = stoker.adminUsers;
         };
       };
-
-      # Remove once stoker flake input includes the upstream socketfilterfw hook.
-      system.activationScripts.postActivation.text = lib.mkAfter ''
-        /usr/libexec/ApplicationFirewall/socketfilterfw --add ${lib.escapeShellArg (lib.getExe config.services.stoker-agent.package)} >/dev/null 2>&1 || true
-        /usr/libexec/ApplicationFirewall/socketfilterfw --unblockapp ${lib.escapeShellArg (lib.getExe config.services.stoker-agent.package)} >/dev/null 2>&1 || true
-      '';
     }
 
     (lib.mkIf config.nix.enable {
       nix.settings = {
         extra-substituters = [ "http://prattle:8091/dots" ];
         extra-trusted-public-keys = [ "dots:Mgol9jjaoUcN6pfgLetO3fe/JAm/fVpKXYBZaQ1MhFM=" ];
-        # deploy-rs copies the unsigned CI-built closure in as kierank.
+        # Lets kierank copy unsigned closures in by hand (nix copy, manual builds).
         trusted-users = [ "kierank" ];
       };
     })
