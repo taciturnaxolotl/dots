@@ -328,6 +328,26 @@ in
   # ARM rips inside a container, so the runtime has to hand the GPU through.
   hardware.nvidia-container-toolkit.enable = true;
 
+  # fbcon binds to simpledrm's framebuffer early in boot; when nvidia-drm
+  # swaps in the real one, the VT console stays unbound and whatever is on
+  # the GT 1030's DVI output freezes at hand-off instead of tracking the
+  # console. Re-bind it once the driver is up.
+  systemd.services.console-fb-rebind = {
+    description = "Re-bind the VT console to the nvidia framebuffer";
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      for vtcon in /sys/class/vtconsole/vtcon*; do
+        if grep -q "frame buffer device" "$vtcon/name" && [ "$(cat "$vtcon/bind")" = 0 ]; then
+          echo 1 > "$vtcon/bind"
+        fi
+      done
+    '';
+  };
+
   # Jellyfin keeps hardware acceleration in its own encoding.xml, which nixarr
   # does not manage, so without this it is a checkbox somebody clicked once in a
   # web UI and nothing records why. Patch the specific keys before jellyfin
