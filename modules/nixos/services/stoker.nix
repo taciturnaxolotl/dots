@@ -6,7 +6,6 @@
 }:
 let
   stoker = import ../../../lib/stoker.nix;
-  targets = builtins.fromJSON (builtins.readFile ../../../lib/deploy-targets.json);
   isServer = config.atelier.machine.enable && config.atelier.machine.type == "server";
   isCoordinator = config.atelier.stoker.coordinator;
 in
@@ -29,6 +28,8 @@ in
           auth = {
             mode = "tailscale";
             allowed_nodes = [ stoker.coordinator ];
+            # CI deploys straight to agents when the coordinator is down.
+            allowed_tags = stoker.deployTags;
             read_allowed_users = stoker.adminUsers;
           };
         };
@@ -51,10 +52,8 @@ in
             allowed_users = stoker.adminUsers;
             allow_all_tailnet_read = true;
           };
-          nodes = lib.mapAttrs (name: system: {
-            address = "${name}.${stoker.tailnetDomain}:${toString stoker.agentPort}";
-            inherit system;
-          }) targets;
+          # Also the CLI's --nodes-file when CI deploys without the coordinator.
+          nodes = builtins.fromJSON (builtins.readFile ../../../lib/deploy-targets.json);
         };
       };
     })

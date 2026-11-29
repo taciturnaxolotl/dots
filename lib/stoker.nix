@@ -4,7 +4,6 @@
   adminUsers = [ "vxvf8cpypq@privaterelay.appleid.com" ];
   deployTags = [ "tag:deploy" ];
   repoUrl = "https://github.com/taciturnaxolotl/dots.git";
-  agentPort = 7421;
   coordinatorPort = 7420;
 
   # Agents push every system they build to prattle's attic. stoker appends the

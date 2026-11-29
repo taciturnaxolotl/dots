@@ -27,6 +27,8 @@ in
           auth = {
             mode = "tailscale";
             allowed_nodes = [ stoker.coordinator ];
+            # CI deploys straight to agents when the coordinator is down.
+            allowed_tags = stoker.deployTags;
             read_allowed_users = stoker.adminUsers;
           };
         };

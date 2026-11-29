@@ -1,5 +1,14 @@
 {
-  "terebithia": "aarch64-linux",
-  "prattle": "x86_64-linux",
-  "beef": "aarch64-darwin"
+  "terebithia": {
+    "address": "terebithia.forest-regulus.ts.net:7421",
+    "system": "aarch64-linux"
+  },
+  "prattle": {
+    "address": "prattle.forest-regulus.ts.net:7421",
+    "system": "x86_64-linux"
+  },
+  "beef": {
+    "address": "beef.forest-regulus.ts.net:7421",
+    "system": "aarch64-darwin"
+  }
 }
