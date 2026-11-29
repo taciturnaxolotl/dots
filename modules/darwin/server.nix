@@ -7,6 +7,11 @@ in
   # Server-only: off the tailnet every nix command pays ~30s of substituter retries.
   config = lib.mkMerge [
     {
+      # Headless: skip every options.json-based manual; they trip Determinate Nix's context warning.
+      documentation.enable = false;
+      system.tools.darwin-uninstaller.enable = false;
+      home-manager.sharedModules = [ { manual.manpages.enable = false; } ];
+
       services.stoker-agent = {
         enable = true;
         settings.auth = {
