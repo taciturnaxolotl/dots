@@ -43,11 +43,6 @@ in
     };
     channel.enable = false;
     optimise.automatic = true;
-    gc = {
-      automatic = false;
-      dates = "weekly";
-      options = "--delete-older-than 7d";
-    };
   };
 
   time.timeZone = "America/New_York";
@@ -751,7 +746,7 @@ in
   # fires while prowlarr is still coming up from the same activation. On
   # 2026-09-11 it caught prowlarr mid-migration, got "database is locked" out of
   # sqlite, and exited non-zero. switch-to-configuration reports a failed unit,
-  # deploy-rs reads that as a failed activation, and the whole generation rolls
+  # the deploy reads that as a failed activation, and the whole generation rolls
   # back -- which is how a tag sync for an indexer took botme, cap, jellyfin and
   # docker down with it.
   #

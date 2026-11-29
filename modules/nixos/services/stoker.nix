@@ -10,6 +10,14 @@ in
 
   config = lib.mkMerge [
     (lib.mkIf isServer {
+      # Every push to main lands a new generation, so cap what accumulates.
+      boot.loader.systemd-boot.configurationLimit = lib.mkDefault 20;
+      nix.gc = {
+        automatic = lib.mkDefault true;
+        dates = lib.mkDefault "weekly";
+        options = lib.mkDefault "--delete-older-than 14d";
+      };
+
       services.stoker-agent = {
         enable = true;
         settings = {
