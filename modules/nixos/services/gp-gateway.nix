@@ -157,7 +157,7 @@ let
     USER_FILE=/run/gp-gateway/user
     # No cookie yet is not a failure: the tunnel only exists once the receiver
     # hands it one, so exit clean and stay dead until then. Failing here would
-    # make deploy-rs treat every cookie-less activation as a broken deploy.
+    # make stoker treat every cookie-less activation as a broken deploy.
     [ -s "$COOKIE_FILE" ] || { echo "no cookie yet, waiting for gp-receiver"; exit 0; }
 
     # The SAML prelogin-cookie is single-use. The portal getconfig spends it, so
@@ -443,7 +443,7 @@ in
       description = "GlobalProtect tunnel (openconnect)";
       # Triggered only by the receiver, never by activation. Without this a
       # failed tunnel (expired cookie, dropped session) would sink the whole
-      # deploy: deploy-rs rolls back if any unit it starts fails. wantedBy=[]
+      # deploy: stoker rolls back if any unit activation starts fails. wantedBy=[]
       # keeps activation from starting it; restart/stopIfChanged keep a running
       # or failed tunnel invisible to switch-to-configuration.
       wantedBy = [ ];

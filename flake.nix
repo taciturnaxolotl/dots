@@ -119,17 +119,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Stable is too old for deploy-rs, and unstable-small only ever duplicated
-    # unstable: same tree, same resulting store path.
-    deploy-rs = {
-      url = "github:serokell/deploy-rs";
-      inputs.nixpkgs.follows = "nixpkgs-unstable";
-    };
-
     tangled = {
       url = "git+https://tangled.org/tangled.org/core?rev=06852690d716c38eb2b894f8dbc76d425b3ee63d";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.flake-compat.follows = "deploy-rs/flake-compat";
     };
 
     impure = {
@@ -162,7 +154,6 @@
       home-manager,
       nur,
       nix-darwin,
-      deploy-rs,
       tangled,
       stoker,
       ...
@@ -228,21 +219,6 @@
         stoker.nixosModules.coordinator
         stoker.nixosModules.agent
       ];
-
-      deployRsLib =
-        system:
-        (import nixpkgs-unstable {
-          inherit system;
-          overlays = [
-            deploy-rs.overlays.default
-            (_final: prev: {
-              deploy-rs = {
-                inherit (nixpkgs-unstable.legacyPackages.${system}) deploy-rs;
-                lib = prev.deploy-rs.lib;
-              };
-            })
-          ];
-        }).deploy-rs.lib;
     in
     {
       # NixOS configuration entrypoint
@@ -373,35 +349,11 @@
 
       formatter = forSystems (system: nixpkgs.legacyPackages.${system}.nixfmt-tree);
 
-      # nixpkgs' deploy-rs is Hydra-built; deploy-rs.packages.* follows our
-      # nixpkgs, so it matches no cache and rebuilds (~14 min) every cold CI run.
+      # Deploys go through stoker (see lib/stoker.nix); the shell just has its CLI.
       devShells = forSystems (system: {
         default = nixpkgs-unstable.legacyPackages.${system}.mkShell {
-          packages = [ nixpkgs-unstable.legacyPackages.${system}.deploy-rs ];
+          packages = [ stoker.packages.${system}.default ];
         };
       });
-
-      # Deploy-rs nodes; CI reads the same file to pick nodes and runners.
-      deploy.nodes = builtins.mapAttrs (
-        name: system:
-        let
-          inherit (deployRsLib system) activate;
-        in
-        {
-          hostname = name;
-          profiles.system = {
-            sshUser = "kierank";
-            user = "root";
-            path =
-              if nixpkgs.lib.hasSuffix "darwin" system then
-                activate.darwin self.darwinConfigurations.${name}
-              else
-                activate.nixos self.nixosConfigurations.${name};
-          };
-        }
-      ) (builtins.fromJSON (builtins.readFile ./lib/deploy-targets.json));
-
-      # Validation checks
-      checks = builtins.mapAttrs (system: deployLib: deployLib.deployChecks self.deploy) deploy-rs.lib;
     };
 }

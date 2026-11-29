@@ -5,11 +5,11 @@
   ...
 }:
 {
-  # Deploys reach these boxes over Tailscale SSH, so tailscaled is both the
-  # transport and the ssh server. When activation restarts it, it severs the
-  # deploy's own connection, and deploy-rs then sits in "Waiting for
-  # confirmation event..." until the socket gives up. Twice on 2026-08-23 that
-  # cost a 2h20m CI run and a rollback of a deploy that had already succeeded.
+  # Deploys reach these boxes over Tailscale: the stoker coordinator polls each
+  # agent across the tailnet while it activates and must confirm in time. When
+  # activation restarts tailscaled it severs that link mid-deploy. Under
+  # deploy-rs, twice on 2026-08-23, that cost a 2h20m CI run and a rollback of a
+  # deploy that had already succeeded.
   #
   # So keep tailscaled out of the switch, and hand its restart to a timer that
   # fires once the deploy has let go. restartTriggers restarts the scheduler

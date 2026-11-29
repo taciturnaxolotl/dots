@@ -256,7 +256,8 @@ in
     ];
   };
 
-  # Allow passwordless sudo for wheel group (needed for deploy-rs)
+  # Passwordless sudo for wheel. Deploys no longer need it (the stoker agent
+  # runs as root); it stays for admin convenience over Tailscale SSH.
   security.sudo.wheelNeedsPassword = false;
 
   # The knot owns 22; admins use Tailscale SSH, and sshd on 2200 is the fallback.

@@ -4,20 +4,18 @@ Two deploy paths: **infrastructure** (NixOS config changes) and **application co
 
 ## Infrastructure
 
-Pushing to `main` triggers `.github/workflows/deploy.yaml` which runs `deploy-rs` over Tailscale to rebuild each affected machine. The targets live in `lib/deploy-targets.json`.
+Pushing to `main` triggers `.github/workflows/deploy.yaml`, which asks the [stoker](https://tangled.org/dunkirk.sh/stoker) coordinator on prattle to deploy that commit. The targets live in `lib/deploy-targets.json`; stoker settings live in `lib/stoker.nix`.
 
 ```sh
-# From the dev shell (preferred)
-nix develop
-deploy .#terebithia
-deploy .#prattle
-deploy .#beef
-
-# Manual one-off
-nix develop .#default --command deploy --ssh-user kierank .#terebithia
+stoker diff                       # evaluate main and show what would change per host
+stoker deploy                     # deploy main to every host whose system changed
+stoker deploy --node terebithia   # one host
+stoker deploy --rev <sha>         # a specific commit
+stoker status                     # agents, current systems, last deploys
+stoker rollback terebithia        # back to the previous generation
 ```
 
-Builds happen on an arch-matched CI runner; only the closure diff is copied to the target.
+The coordinator evaluates each host and skips unchanged ones. Each host's agent builds its own system, activates it, and rolls back on its own if the coordinator does not confirm it in time.
 
 ## Application Code
 

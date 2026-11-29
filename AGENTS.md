@@ -19,14 +19,15 @@ Kieran's NixOS/nix-darwin/home-manager dotfiles and homelab infrastructure.
 darwin-rebuild switch --flake .#atalanta
 darwin-rebuild switch --flake .#beef
 
-# NixOS (run locally on target or via deploy-rs)
+# NixOS (run locally on target)
 nixos-rebuild switch --flake .#terebithia
 nixos-rebuild switch --flake .#prattle
 
-# Remote deploy via deploy-rs (from dev shell, uses Tailscale)
-nix develop                                   # enters shell with deploy-rs
-deploy .#terebithia
-deploy .#prattle
+# Fleet deploy via stoker (coordinator on prattle, over Tailscale)
+stoker diff                                   # what would change, per host
+stoker deploy                                 # deploy main to every changed host
+stoker deploy --node terebithia --rev <sha>
+stoker status                                 # agents, current systems, last deploys
 
 # nh helper (preferred on NixOS hosts themselves)
 nh os switch
@@ -172,7 +173,7 @@ formatter.aarch64-darwin = nixpkgs.legacyPackages.aarch64-darwin.nixfmt-tree;
 
 ## CI/CD
 
-**Servers (terebithia, prattle, beef)**: `.github/workflows/deploy.yaml` — triggers on push to `main`, gated on which paths changed. `lib/deploy-targets.json` (node → platform) is the one list of deploy targets: the flake builds `deploy.nodes` from it and CI picks nodes and runners from it, so adding a server is one line there. Each node builds on a platform-matched runner (`ubuntu-24.04-arm`, `ubuntu-latest`, `macos-latest`), substituting our own packages from prattle's attic cache, then deploy-rs copies only the closure diff over Tailscale SSH. Each node is its own matrix leg, so deploy-rs's rollback only ever reverts the node that failed. Docs build/publish follows a successful deploy.
+**Servers (terebithia, prattle, beef)**: `.github/workflows/deploy.yaml` — triggers on push to `main`, gated on which paths changed, and runs `stoker deploy --rev <sha>` against the coordinator on prattle (`modules/nixos/services/stoker.nix`, settings in `lib/stoker.nix`). `lib/deploy-targets.json` (node → platform) is the one list of deploy targets, so adding a server is one line there. The coordinator evaluates every host from a warm checkout, skips unchanged ones, and each host's agent builds and activates its own system with a confirm-or-roll-back watchdog. CI downloads the stoker CLI prerelease matching the stoker rev in `flake.lock` (`main-<short sha>`), falling back to a Nix build. Docs build/publish follows a successful deploy.
 
 **Application services**: `.github/workflows/deploy-service.yml` — SSH over Tailscale to service user, git pull, `bun install`, `sudo systemctl restart <name>`. Service users can restart their own service (sudoers rule from mkService).
 
@@ -195,6 +196,6 @@ The Darwin machines run **Lix** (`nix.package = pkgs.lixPackageSets.latest.lix`,
 - **`ExecStartPre` with `!` prefix**: `!` only lifts `User=`/`Group=`/`SupplementaryGroups=`; the mount-namespace sandbox (`ProtectSystem`, `ReadWritePaths`) still applies. `+` is the prefix that bypasses namespacing — don't reach for it. The script works because `ReadWritePaths` covers `dataDir` and tmpfiles created it at activation.
 - **agenix secrets are runtime paths**: `config.age.secrets.<name>.path` resolves to something like `/run/agenix/<name>`. It's not a store path. Don't try to use it at build time.
 - **Caddy TLS**: all virtualHosts use Cloudflare DNS challenge (`dns cloudflare {env.CLOUDFLARE_API_TOKEN}`). The token comes from `age.secrets.cloudflare`, loaded via `systemd.services.caddy.serviceConfig.EnvironmentFile`. This is already wired in terebithia — new services just need their virtualHost configured.
-- **CI builds, the target does not**: `--remote-build` was dropped once runners were arch-matched, so the runner needs real build capacity. The dev shell (via `nix develop`) provides `deploy-rs`.
+- **Hosts build themselves**: CI only drives the coordinator; each stoker agent builds its own closure (substituting from prattle's attic cache). Any unit that fails during `switch-to-configuration` counts as a failed activation and rolls the host back, so keep flaky oneshots out of activation. The dev shell (via `nix develop`) provides the `stoker` CLI.
 - **`services.nix` nixdoc format**: functions in `lib/services.nix` use nixdoc-compatible `/**` docstring syntax. Keep that format when adding functions there — it feeds the auto-generated docs.
 - **zmx hosts and one-shot SSH**: hosts with `atelier.ssh.hosts.<n>.zmx = true` (and the `t.*`/`p.*`/`e.*` patterns) carry a `RemoteCommand` that auto-attaches a zmx session, so `ssh <host> <cmd>`, `scp` and `rsync` would normally fail with `Cannot execute command-line and remote command`. A `Match` block cancels it whenever `ZMX_OFF`, `AI_AGENT`, `CLAUDECODE` or `CRUSH` is set, so agent shells already get plain SSH. Prefix with `ZMX_OFF=1` if you ever see that error. For long remote work use `ssh <host> zmx run <session> <cmd>` and read it back with `ssh <host> zmx history <session>`.
