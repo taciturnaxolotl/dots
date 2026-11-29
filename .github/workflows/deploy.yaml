@@ -117,7 +117,24 @@ jobs:
           nix build --inputs-from . stoker --out-link "$HOME/stoker"
           echo "$HOME/stoker/bin" >> "$GITHUB_PATH"
 
+      # A rebooting prattle takes ~10 minutes to come back. If it stays down,
+      # skip rather than fail: the next deploy diffs against what hosts run.
+      - name: Wait for coordinator
+        id: coord
+        run: |
+          for attempt in $(seq 1 20); do
+            if curl -fsS -m 10 http://prattle.forest-regulus.ts.net:7420/health >/dev/null; then
+              echo "up=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "coordinator unreachable (attempt $attempt/20)"
+            sleep 30
+          done
+          echo "::warning title=stoker: coordinator offline::prattle did not answer for 10 minutes; skipping this deploy"
+          echo "up=false" >> "$GITHUB_OUTPUT"
+
       - name: Deploy fleet via stoker
+        if: steps.coord.outputs.up == 'true'
         env:
           STOKER_COORDINATOR: prattle.forest-regulus.ts.net:7420
         run: stoker deploy --rev "${{ github.sha }}"
