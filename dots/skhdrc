@@ -42,8 +42,8 @@ alt + shift - 8 : yabai -m window --space 8
 alt + shift - 9 : yabai -m window --space 9
 alt + shift - 0 : yabai -m window --space 10
 
-# Launch Ghostty terminal
-alt - return : osascript ~/.ghostty-launch.osa
+# launch ghostty
+alt - return : osascript -e 'tell application "Ghostty"' -e 'if it is running then new window' -e 'activate' -e 'end tell'
 
 # Close focused window
 shift + cmd - q : yabai -m window --close
