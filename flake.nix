@@ -143,6 +143,12 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
+    # Prebuilt release binary; `nix flake update rex` moves to the newest preview.
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/preview.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
   };
 
   outputs =
@@ -215,9 +221,10 @@
         tangled.nixosModules.spindle
       ];
 
-      stokerModules = [
+      serverModules = [
         stoker.nixosModules.coordinator
         stoker.nixosModules.agent
+        inputs.rex.nixosModules.default
       ];
     in
     {
@@ -228,7 +235,7 @@
           specialArgs = { inherit inputs; };
           modules =
             tangledModules
-            ++ stokerModules
+            ++ serverModules
             ++ [
               inputs.disko.nixosModules.disko
               agenix.nixosModules.default
@@ -246,7 +253,7 @@
           specialArgs = { inherit inputs; };
           modules =
             tangledModules
-            ++ stokerModules
+            ++ serverModules
             ++ [
               inputs.disko.nixosModules.disko
               agenix.nixosModules.default
