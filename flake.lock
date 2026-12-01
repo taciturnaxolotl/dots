@@ -554,11 +554,11 @@
     },
     "impure": {
       "locked": {
-        "lastModified": 1796007237,
-        "narHash": "sha256-bejTDSXW1uFWV6WzzTtcmIdVTjLrlqtw2Matl1p1hwE=",
+        "lastModified": 1796157991,
+        "narHash": "sha256-6vbnY/gt9vKM2j0PZVT8yvL4rLd1SPGw9CV0kwDB1MI=",
         "owner": "taciturnaxolotl",
         "repo": "impure",
-        "rev": "412ad9d0712ca6df830f731ff92e8a554f0a56f3",
+        "rev": "e84610f74cb194161c56bc189837e77cfb74baa2",
         "type": "github"
       },
       "original": {
