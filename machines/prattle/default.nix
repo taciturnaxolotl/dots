@@ -613,6 +613,9 @@ in
   # enforced none of them. Tailnet access is governed by Tailscale ACLs; the
   # global allowedTCPPorts above is what actually gates the LAN.
 
+  # emojibot's background removal; terebithia calls http://prattle:7480/remove.
+  atelier.services.bgremove.enable = true;
+
   # Photos live on the pool because that is where the space is, and the index
   # and thumbnail cache stay on the root SSD where sqlite and random reads are
   # cheap. terebithia holds the public name and the certificate. Drop
