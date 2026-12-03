@@ -36,7 +36,10 @@ in
 
   nix = {
     settings = {
-      experimental-features = "nix-command flakes";
+      experimental-features = [
+        "nix-command"
+        "flakes"
+      ];
       trusted-users = [
         "kierank"
       ];
@@ -948,9 +951,6 @@ in
         handle /garage/* {
           reverse_proxy localhost:3902
         }
-        handle /garage-ui/* {
-          reverse_proxy localhost:3909
-        }
 
         # Garage's admin API is loopback-only, and its S3 API rejects anything
         # unsigned (403), so neither is a health check. Expose just the admin
@@ -1117,27 +1117,6 @@ in
     '';
   };
 
-  # Garage Web UI
-  systemd.services.garage-webui = {
-    description = "Garage Web UI";
-    after = [ "garage-bootstrap.service" ];
-    wants = [ "garage.service" ];
-    wantedBy = [ "multi-user.target" ];
-    environment = {
-      API_BASE_URL = "http://127.0.0.1:3903";
-      PORT = "3909";
-      BASE_PATH = "/";
-    };
-    serviceConfig = {
-      Type = "simple";
-      ExecStart = "${pkgs.garage-webui}/bin/garage-webui";
-      Restart = "on-failure";
-      RestartSec = "5s";
-      PrivateTmp = true;
-      NoNewPrivileges = true;
-    };
-  };
-
   # ── Attic (Nix binary cache) ──────────────────────────────────────────
   # Tailnet-only cache so CI and both servers reuse custom-built packages
   # (knot, herald, the tangled bits) instead of recompiling them every deploy.
@@ -1198,10 +1177,10 @@ in
   services.fwupd.enable = true;
   services.udisks2.enable = true;
 
-  services.journald.extraConfig = ''
-    SystemMaxUse=100M
-    MaxRetentionSec=7day
-  '';
+  services.journald.settings.Journal = {
+    SystemMaxUse = "100M";
+    MaxRetentionSec = "7day";
+  };
 
   system.stateVersion = "23.05";
 }

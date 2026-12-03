@@ -44,7 +44,10 @@ in
 
   nix = {
     settings = {
-      experimental-features = "nix-command flakes";
+      experimental-features = [
+        "nix-command"
+        "flakes"
+      ];
       trusted-users = [
         "kierank"
       ];
@@ -924,10 +927,10 @@ in
   boot.kernelParams = [ "console=ttyS0" ];
 
   # Uncapped journald defaults to 10% of the filesystem which is far too much
-  services.journald.extraConfig = ''
-    SystemMaxUse=1G
-    MaxRetentionSec=14day
-  '';
+  services.journald.settings.Journal = {
+    SystemMaxUse = "1G";
+    MaxRetentionSec = "14day";
+  };
 
   system.stateVersion = "23.05";
 }
