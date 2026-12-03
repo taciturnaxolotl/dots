@@ -61,6 +61,12 @@ in
               description = "Slack channel ID (non-sensitive, can be public)";
             };
 
+            backgroundRemovalUrl = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+              description = "Self-hosted background removal endpoint; Replicate is used when null";
+            };
+
             healthUrl = mkOption {
               type = types.nullOr types.str;
               default = null;
@@ -149,6 +155,9 @@ in
           ]
           ++ optionals (instanceCfg.channel != null) [
             "SLACK_CHANNEL=${instanceCfg.channel}"
+          ]
+          ++ optionals (instanceCfg.backgroundRemovalUrl != null) [
+            "BACKGROUND_REMOVAL_URL=${instanceCfg.backgroundRemovalUrl}"
           ];
           ExecStart = "${pkgs.bash}/bin/bash -c 'cd /var/lib/emojibot-${name}/app && ${pkgs.unstable.bun}/bin/bun run src/index.ts'";
           Restart = "on-failure";
