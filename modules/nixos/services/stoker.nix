@@ -45,6 +45,10 @@ in
         settings = {
           repo_url = stoker.repoUrl;
           default_branch = "main";
+          # Deploys stay on main; diffs may evaluate any pushed branch, or an
+          # uncommitted tree from `stoker diff --uncommitted` (write access only).
+          diff_branches = [ "*" ];
+          allow_uncommitted_diff = true;
           push_cache_on_local_build = true;
           auth = {
             mode = "tailscale";
