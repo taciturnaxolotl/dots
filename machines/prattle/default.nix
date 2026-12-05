@@ -5,18 +5,6 @@
   pkgs,
   ...
 }:
-let
-  # Tangled blacklists "emSign ECC Root CA - G3" but NSS 3.131.1 already removed it
-  spindleImage =
-    inputs.tangled.packages.${pkgs.stdenv.hostPlatform.system}.spindle-nixos-image.override
-      {
-        nixosSystem = inputs.tangled.nixosConfigurations.spindle-nixos.extendModules {
-          modules = [
-            { security.pki.caCertificateBlacklist = lib.mkForce [ "Comodo AAA Services root" ]; }
-          ];
-        };
-      };
-in
 {
   imports = [
     ./disk-config.nix
@@ -796,7 +784,9 @@ in
   systemd.tmpfiles.rules = [
     # spindle microVM image (spindle resolves <name>/spec.json under imageDir)
     "d /var/lib/spindle/images 0755 root root -"
-    "L+ /var/lib/spindle/images/nixos - - - - ${spindleImage}"
+    "L+ /var/lib/spindle/images/nixos - - - - ${
+      inputs.tangled.packages.${pkgs.stdenv.hostPlatform.system}.spindle-nixos-image
+    }"
     "d /storage/media/movies 2775 root media -"
     "d /storage/media/tv 2775 root media -"
     "d /storage/torrents 2775 root media -"
