@@ -215,6 +215,11 @@ in
     claude = "claude --append-system-prompt-file ~/.claude/append-system-prompt.md";
   };
 
+  # Carried over from the hand-written ~/.zprofile home-manager now owns.
+  programs.zsh.profileExtra = ''
+    source ~/.orbstack/shell/init.zsh 2>/dev/null || :
+  '';
+
   programs.zsh.initContent = ''
     export HYPER_URL="https://hyper.charmcli.dev"
     export PATH="$HOME/.cargo/bin:$PATH"

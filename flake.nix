@@ -207,6 +207,8 @@
         imports = [ platformModule ];
         home-manager = {
           useGlobalPkgs = true;
+          # Files home-manager starts managing (26.11 took over .zprofile) are kept as *.pre-hm.
+          backupFileExtension = "pre-hm";
           sharedModules = [
             inputs.catppuccin.homeModules.catppuccin
             inputs.spicetify-nix.homeManagerModules.default

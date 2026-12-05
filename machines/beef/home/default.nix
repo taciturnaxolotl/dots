@@ -74,5 +74,11 @@
     export PATH="$HOME/.cargo/bin:$PATH"
   '';
 
+  # Carried over from the hand-written ~/.zprofile home-manager now owns.
+  programs.zsh.profileExtra = ''
+    PATH="/Library/Frameworks/Python.framework/Versions/3.14/bin:$PATH"
+    eval "$(/opt/homebrew/bin/brew shellenv zsh)"
+  '';
+
   home.stateVersion = "25.05";
 }

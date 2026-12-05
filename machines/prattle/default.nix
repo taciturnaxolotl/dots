@@ -5,6 +5,9 @@
   pkgs,
   ...
 }:
+let
+  tangledPkgs = inputs.tangled.packages.${pkgs.stdenv.hostPlatform.system};
+in
 {
   imports = [
     ./disk-config.nix
@@ -597,6 +600,13 @@
     };
   };
 
+  # 26.11's cargo hook links -sys crates against system libraries, which leaves
+  # hydrant's staticlib needing aws-lc at spindle's link step. Drop once
+  # tangled's fix-hydrant-aws-lc lands.
+  services.tangled.spindle.package = tangledPkgs.spindle.override {
+    hydrant-ffi = tangledPkgs.hydrant-ffi.overrideAttrs { dontCargoUseSystemLibs = true; };
+  };
+
   # No per-interface allowlist for tailscale0: tailscaled inserts `-A INPUT -j
   # ts-input` ahead of nixos-fw, and ts-input ends in `-i tailscale0 -j ACCEPT`,
   # so every port is already reachable from the tailnet whatever this says. The
@@ -784,9 +794,7 @@
   systemd.tmpfiles.rules = [
     # spindle microVM image (spindle resolves <name>/spec.json under imageDir)
     "d /var/lib/spindle/images 0755 root root -"
-    "L+ /var/lib/spindle/images/nixos - - - - ${
-      inputs.tangled.packages.${pkgs.stdenv.hostPlatform.system}.spindle-nixos-image
-    }"
+    "L+ /var/lib/spindle/images/nixos - - - - ${tangledPkgs.spindle-nixos-image}"
     "d /storage/media/movies 2775 root media -"
     "d /storage/media/tv 2775 root media -"
     "d /storage/torrents 2775 root media -"

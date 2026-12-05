@@ -31,9 +31,27 @@ in
   tangle-of-trust = fromInput "tangle-of-trust";
 
   # Lets the knot run a post-receive hook; see modules/nixos/services/knot-sync.nix.
-  knot-rs = inputs.tangled.packages.${prev.stdenv.hostPlatform.system}.knot-rs.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [ ../patches/knot-post-receive-hook.patch ];
-  });
+  # Tangled builds each crate separately (crate2nix), so the patch goes on
+  # knot-receive. Passing crateOverrides replaces tangled's own, so they are
+  # repeated here from its nix/cargo-nix.nix; recheck them when bumping tangled.
+  knot-rs = inputs.tangled.packages.${prev.stdenv.hostPlatform.system}.knot-rs.override {
+    crateOverrides =
+      prev.defaultCrateOverrides
+      // lib.genAttrs [ "bobbin" "knot-migrate" "knot-server" "knotmirror" "shuttle" "tranquil-gate" ] (
+        _: _: {
+          extraRustcOpts = [
+            "-C"
+            "lto=fat"
+          ];
+        }
+      )
+      // {
+        lexicons = _: { TANGLED_LEXICONS_DIR = "${inputs.tangled}/lexicons"; };
+        knot-lexicons = _: { TANGLED_LEXICONS_DIR = "${inputs.tangled}/lexicons"; };
+        prost-protovalidate-types = _: { nativeBuildInputs = [ prev.buildPackages.protobuf ]; };
+        knot-receive = _: { patches = [ ../patches/knot-post-receive-hook.patch ]; };
+      };
+  };
 
   # nix 2.34 aborts the daemon whenever a substituter is unreachable. A failing
   # narinfo worker sets the thread pool's quit flag, the next worker logs its own

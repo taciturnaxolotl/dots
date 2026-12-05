@@ -74,7 +74,11 @@ in
 
   config = lib.mkIf cfg.enable {
     systemd.services.knot-rs = {
-      path = [ pkgs.git ];
+      # coreutils for `timeout`, which the hook runs under.
+      path = [
+        pkgs.git
+        pkgs.coreutils
+      ];
       environment = {
         KNOT_POST_RECEIVE_HOOK = "${hook}";
         KNOT_POST_RECEIVE_TIMEOUT_SECS = toString cfg.hookTimeout;

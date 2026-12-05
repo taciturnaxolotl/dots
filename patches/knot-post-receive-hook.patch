@@ -1,36 +1,28 @@
-diff --git a/knot2/crates/knot-receive/Cargo.toml b/knot2/crates/knot-receive/Cargo.toml
-index c6a2768..c020f33 100644
---- a/knot2/crates/knot-receive/Cargo.toml
-+++ b/knot2/crates/knot-receive/Cargo.toml
-@@ -17,5 +17,6 @@ knot-maintenance = { workspace = true }
- knot-postreceive = { workspace = true }
- knot-messages = { workspace = true }
- knot-runtime = { workspace = true }
--tokio = { workspace = true }
-+rustix = { workspace = true, features = ["process"] }
-+tokio = { workspace = true, features = ["process"] }
- tracing = { workspace = true }
-diff --git a/knot2/crates/knot-receive/src/hook.rs b/knot2/crates/knot-receive/src/hook.rs
+diff --git a/src/hook.rs b/src/hook.rs
 new file mode 100644
-index 0000000..c278b9d
+index 000000000..60c0721db
 --- /dev/null
-+++ b/knot2/crates/knot-receive/src/hook.rs
-@@ -0,0 +1,248 @@
++++ b/src/hook.rs
+@@ -0,0 +1,260 @@
 +//! Runs `KNOT_POST_RECEIVE_HOOK` after a push, git-hook style, and returns its stdout for the pusher.
++//!
++//! The hook runs in its own process group under coreutils `timeout`, which
++//! kills the whole group when time runs out; the knot only waits a little longer.
 +
 +use std::path::{Path, PathBuf};
-+use std::process::Stdio;
++use std::io::Write;
++use std::os::unix::process::CommandExt;
++use std::process::{Command, Stdio};
 +use std::time::Duration;
 +
 +use knot_git::RefUpdate;
 +use knot_types::{AccountDid, RepoDid};
-+use rustix::process::{Pid, Signal, kill_process_group};
-+use tokio::io::AsyncWriteExt;
-+use tokio::process::Command;
 +
 +const HOOK_ENV: &str = "KNOT_POST_RECEIVE_HOOK";
 +const TIMEOUT_ENV: &str = "KNOT_POST_RECEIVE_TIMEOUT_SECS";
 +const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
++/// How long past the hook's own deadline the knot waits before giving up on it.
++const GRACE: Duration = Duration::from_secs(10);
 +const MAX_LINES: usize = 50;
 +const MAX_LINE_CHARS: usize = 500;
 +
@@ -112,7 +104,10 @@ index 0000000..c278b9d
 +}
 +
 +async fn invoke(push: &HookPush) -> Result<Vec<String>, Failure> {
-+    let mut child = Command::new(&push.program)
++    let mut child = Command::new("timeout")
++        .arg(format!("--kill-after={}s", GRACE.as_secs() / 2))
++        .arg(format!("{}s", push.timeout.as_secs_f64()))
++        .arg(&push.program)
 +        .current_dir(&push.git_dir)
 +        .env("GIT_DIR", &push.git_dir)
 +        .env("KNOT_REPO_DID", &push.repo)
@@ -121,26 +116,31 @@ index 0000000..c278b9d
 +        .stdout(Stdio::piped())
 +        .stderr(Stdio::piped())
 +        .process_group(0)
-+        .kill_on_drop(true)
 +        .spawn()
 +        .map_err(Failure::Spawn)?;
-+    let group = child.id().and_then(|id| Pid::from_raw(id as i32));
 +    let stdin = child.stdin.take();
-+    let finished = async move {
++    let updates = push.stdin.clone();
++    let finished = tokio::task::spawn_blocking(move || {
 +        if let Some(mut stdin) = stdin {
-+            let _ = stdin.write_all(push.stdin.as_bytes()).await;
++            let _ = stdin.write_all(updates.as_bytes());
 +        }
-+        child.wait_with_output().await
++        child.wait_with_output()
++    });
++    // `timeout` enforces the deadline; this only stops the push waiting on a wedged `timeout`.
++    let output = match tokio::time::timeout(push.timeout + GRACE, finished).await {
++        Ok(Ok(output)) => output.map_err(Failure::Spawn)?,
++        Ok(Err(join)) => return Err(Failure::Spawn(std::io::Error::other(join))),
++        Err(_) => return Err(Failure::TimedOut),
 +    };
-+    let output = match tokio::time::timeout(push.timeout, finished).await {
-+        Ok(output) => output.map_err(Failure::Spawn)?,
-+        Err(_) => {
-+            if let Some(group) = group {
-+                let _ = kill_process_group(group, Signal::KILL);
-+            }
-+            return Err(Failure::TimedOut);
++    // timeout's own exits: 124/137 it stopped the hook, 126/127 it could not run it.
++    match output.status.code() {
++        Some(124 | 137) => return Err(Failure::TimedOut),
++        Some(126 | 127) => {
++            let reason = String::from_utf8_lossy(&output.stderr).trim().to_string();
++            return Err(Failure::Spawn(std::io::Error::other(reason)));
 +        }
-+    };
++        _ => {}
++    }
 +    String::from_utf8_lossy(&output.stderr)
 +        .lines()
 +        .filter(|line| !line.trim().is_empty())
@@ -264,20 +264,20 @@ index 0000000..c278b9d
 +        assert!(lines[0].starts_with("post-receive hook failed to run"));
 +    }
 +}
-diff --git a/knot2/crates/knot-receive/src/lib.rs b/knot2/crates/knot-receive/src/lib.rs
-index 8b93f5d..4b57828 100644
---- a/knot2/crates/knot-receive/src/lib.rs
-+++ b/knot2/crates/knot-receive/src/lib.rs
-@@ -46,6 +46,8 @@ use std::cell::RefCell;
+diff --git a/src/lib.rs b/src/lib.rs
+index e11b3ff35..93c9a8869 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -44,6 +44,8 @@ use std::cell::{Cell, RefCell};
  use std::sync::Arc;
  use std::time::Duration;
  
 +mod hook;
 +
+ use knot_acl::{PushGrant, Recheck, Repos};
  use knot_atproto::Atproto;
  use knot_cob::CobHome;
- use knot_git::{Layout, RefUpdate, Repo};
-@@ -165,8 +167,8 @@ pub async fn land<H: HttpTransport, C: Clock>(push: Push<'_, H, C>) -> Result<Ve
+@@ -207,8 +209,8 @@ pub async fn land<H: HttpTransport, C: Clock>(push: Push<'_, H, C>) -> Result<La
          Err(_) => return Err(PackError::Pack("receive-pack task panicked".to_string())),
      };
  
@@ -286,17 +286,15 @@ index 8b93f5d..4b57828 100644
 +    let (mut messages, replies, post_hook) = match applied.is_empty() {
 +        true => (Vec::new(), Vec::new(), None),
          false => {
-             let ci = ci_from_push_options(&outcome.push_options);
              let push_options = outcome.push_options.clone();
-@@ -197,22 +199,25 @@ pub async fn land<H: HttpTransport, C: Clock>(push: Push<'_, H, C>) -> Result<Ve
+             let did = repo_did.clone();
+@@ -237,20 +239,23 @@ pub async fn land<H: HttpTransport, C: Clock>(push: Push<'_, H, C>) -> Result<La
                      pull.as_ref(),
                      &catalog.push,
                  ));
-+                let post_hook = hook::HookPush::new(repo.path(), &did, &committer, &applied);
++                let post_hook = hook::HookPush::new(repo.path(), &did, &pusher, &applied);
                  let replies = match ref_surface.as_deref() {
-                     Some(project) => {
-                         project.project(&repo, &did, &applied, &committer, &push_options)
-                     }
+                     Some(project) => project.project(&repo, &did, &applied, &pusher, &push_options),
                      None => Vec::new(),
                  };
 -                (messages.collect::<Vec<_>>(), replies)
@@ -315,5 +313,5 @@ index 8b93f5d..4b57828 100644
 +    messages.extend(hooked);
 +    messages.extend(spindle);
      maintenance.note_push(repo_did, PushBytes::new(body_len as u64));
-     Ok(frame_report(&outcome.report, &messages, outcome.side_band))
- }
+     Ok(Landed::Report(frame_report(
+         &outcome.report,
