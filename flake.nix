@@ -120,8 +120,9 @@
     };
 
     tangled = {
-      url = "git+https://tangled.org/tangled.org/core?rev=1c137ac8e4a8897d09ec3e6f241c567bc5c038bc";
+      url = "git+https://tangled.org/tangled.org/core?rev=5a730c663e25bea6073ef9d36bb9ea0d7c61285f";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-go.follows = "nixpkgs-unstable";
     };
 
     impure = {

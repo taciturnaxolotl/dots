@@ -1073,21 +1073,24 @@
         "nixpkgs": [
           "nixpkgs"
         ],
+        "nixpkgs-go": [
+          "nixpkgs-unstable"
+        ],
         "nixpkgs-pds": "nixpkgs-pds",
         "sqlite-lib-src": "sqlite-lib-src",
         "timeless-fonts-src": "timeless-fonts-src"
       },
       "locked": {
-        "lastModified": 1796418762,
-        "narHash": "sha256-Er06sSwDFzmv47/HQrNK0xRJZXMsUkCFuBmreMPwMoM=",
+        "lastModified": 1796754950,
+        "narHash": "sha256-G0oyD4knM2oWh7F3DMiMcevuxDgTO1ZUZWb2yBCAZEs=",
         "ref": "refs/heads/master",
-        "rev": "1c137ac8e4a8897d09ec3e6f241c567bc5c038bc",
-        "revCount": 7072,
+        "rev": "5a730c663e25bea6073ef9d36bb9ea0d7c61285f",
+        "revCount": 7146,
         "type": "git",
         "url": "https://tangled.org/tangled.org/core"
       },
       "original": {
-        "rev": "1c137ac8e4a8897d09ec3e6f241c567bc5c038bc",
+        "rev": "5a730c663e25bea6073ef9d36bb9ea0d7c61285f",
         "type": "git",
         "url": "https://tangled.org/tangled.org/core"
       }
