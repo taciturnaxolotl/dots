@@ -281,7 +281,8 @@ in
 
   services.tailscale = {
     enable = true;
-    useRoutingFeatures = "client";
+    useRoutingFeatures = "both";
+    extraSetFlags = [ "--advertise-exit-node" ];
   };
 
   # ── Boot ─────────────────────────────────────────────────────────────

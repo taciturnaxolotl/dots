@@ -471,18 +471,10 @@ in
       };
     };
 
-    # Advertise the campus routes to the tailnet. Approve them once in the admin
-    # console. Re-runs are idempotent.
-    systemd.services.gp-advertise = lib.mkIf (cfg.routes != [ ]) {
-      description = "Advertise GlobalProtect routes over Tailscale";
-      after = [ "tailscaled.service" ];
-      wantedBy = [ "multi-user.target" ];
-      serviceConfig.Type = "oneshot";
-      script = ''
-        ${config.services.tailscale.package}/bin/tailscale set \
-          --advertise-routes=${lib.concatStringsSep "," cfg.routes}
-      '';
-    };
+    # Approve these once in the admin console.
+    services.tailscale.extraSetFlags = lib.optional (
+      cfg.routes != [ ]
+    ) "--advertise-routes=${lib.concatStringsSep "," cfg.routes}";
 
     networking.firewall.interfaces.tailscale0.allowedTCPPorts = [
       cfg.receiverPort
