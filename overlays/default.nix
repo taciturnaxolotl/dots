@@ -53,6 +53,37 @@ in
       };
   };
 
+  # runsc >= 20261116 needs sidecars in bin/gvisor-bin that nixpkgs doesn't build.
+  # Drop once NixOS/nixpkgs#596344 is fixed.
+  gvisor = prev.gvisor.overrideAttrs (old: {
+    hardeningDisable = [ "all" ];
+    subPackages = old.subPackages ++ [
+      "runsc/cmd/sentry"
+      "runsc/cmd/netgofer"
+      "runsc/cmd/metricserver"
+      "runsc/checkpointgofer"
+    ];
+    postInstall = ''
+      bin=$out/bin/gvisor-bin
+      mkdir -p $bin
+      mv $out/bin/sentry $bin/gvisor_sentry
+      mv $out/bin/netgofer $bin/runsc-netgofer
+      mv $out/bin/metricserver $bin/runsc-metric-server
+      mv $out/bin/checkpointgofer $bin/checkpointgofer
+      # Flags from the upstream BUILD files: freestanding, no libc, no runtime.
+      sidecar() {
+        $CC -Os -fno-pie -no-pie -ffreestanding -fno-sanitize=all -fno-stack-protector \
+          -fno-asynchronous-unwind-tables -fno-unwind-tables -static -nostdlib -nostartfiles \
+          -Wl,--build-id=none -Wl,--gc-sections -Wl,-s -Wl,-n \
+          -o $bin/$2 runsc/$1/$1.c
+      }
+      sidecar prewarmer gvisor-sentry-prewarmer
+      sidecar procumounter gvisor-proc-umounter
+      sidecar fdparking runsc-fd-parking
+    ''
+    + old.postInstall;
+  });
+
   # nix 2.34 aborts the daemon whenever a substituter is unreachable. A failing
   # narinfo worker sets the thread pool's quit flag, the next worker logs its own
   # error through TunnelLogger, and that write throws Interrupted from inside a
