@@ -6,7 +6,8 @@
 # unix socket in a bind mount, and a unix socket can't cross machines.
 #
 # What else lives here:
-# - the sandbox image: kloe's base plus tailscale, gh and ripgrep from nixpkgs.
+# - the sandbox image: kloe's base plus tailscale, gh and ripgrep from nixpkgs,
+#   and crushling's own helpers (crushling-share, crushling-fetch, the gh wrapper).
 #   crush itself is NOT in it. It is a static build of Kieran's local
 #   megamerge, mounted from `crushBinary`; drop a new one in with a rename.
 # - a `runsc-uds` runtime: gVisor only shares a socket it creates in a bind
@@ -32,6 +33,15 @@ let
   # tailscaled from nixpkgs is a wrapper script; the static binary behind it
   # is what works in the sandbox, and `tailscale` is the same binary.
   tailscaled = "${pkgs.tailscale}/bin/.tailscaled-wrapped";
+
+  # crushling's sandbox helpers (`sandbox/bin`), at the revision they ship
+  # with: crushling-share, crushling-fetch and the gh wrapper. Bump with each
+  # bridge deploy that changes them.
+  crushlingSrc = pkgs.fetchgit {
+    url = "https://tangled.org/dunkirk.sh/crushling";
+    rev = "30c392c390bab0521864c5f4fc2bd454e036bc08";
+    hash = "sha256-Mtn5X5Ymau7HRxekE0JpXlb9DEOo5cb43/ZNlDlq70M=";
+  };
 
   # The base image's /etc/passwd and /etc/group, as of bookworm-scm.
   basePasswd = ''
@@ -113,8 +123,15 @@ let
       mkdir -p usr/local/bin
       ln -s ${tailscaled} usr/local/bin/tailscaled
       ln -s ${tailscaled} usr/local/bin/tailscale
-      ln -s ${pkgs.gh}/bin/gh usr/local/bin/gh
       ln -s ${pkgs.ripgrep}/bin/rg usr/local/bin/rg
+      ln -s ${pkgs.socat}/bin/socat usr/local/bin/socat
+      # gh goes through the bridge: the wrapper comes first in PATH and runs
+      # the real gh from where it looks for it.
+      mkdir -p usr/lib/crushling
+      ln -s ${pkgs.gh}/bin/gh usr/lib/crushling/gh
+      install -m 0755 ${crushlingSrc}/sandbox/bin/gh usr/local/bin/gh
+      install -m 0755 ${crushlingSrc}/sandbox/bin/crushling-fetch usr/local/bin/
+      install -m 0755 ${crushlingSrc}/sandbox/bin/crushling-share usr/local/bin/
 
       # Sandboxes run as the bridge's uid, which the base image doesn't know.
       # ssh refuses to start for a user with no passwd entry, so add one.
