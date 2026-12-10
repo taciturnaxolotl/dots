@@ -37,6 +37,19 @@ let
   # crushling's sandbox helpers (`sandbox/bin`), at the revision they ship
   # with: crushling-share, crushling-fetch and the gh wrapper. Bump with each
   # bridge deploy that changes them.
+  # pip, which Debian's python3 leaves out. It installs into the agent's own
+  # home (`--user`), since the sandbox can't write /usr; Debian marks the
+  # system python externally managed, which doesn't apply to a user install.
+  pipZipapp = pkgs.fetchurl {
+    url = "https://bootstrap.pypa.io/pip/zipapp/pip-26.3.1.pyz";
+    hash = "sha256-oePmh4lVJy99r3KJWLen9jsEOeXhGXxCqlwfBCTqzyk=";
+  };
+  pipWrapper = pkgs.writeText "pip" ''
+    #!/bin/sh
+    export PIP_USER=1 PIP_BREAK_SYSTEM_PACKAGES=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+    exec python3 /usr/local/lib/pip.pyz "$@"
+  '';
+
   crushlingSrc = pkgs.fetchgit {
     url = "https://tangled.org/dunkirk.sh/crushling";
     rev = "30c392c390bab0521864c5f4fc2bd454e036bc08";
@@ -132,6 +145,10 @@ let
       install -m 0755 ${crushlingSrc}/sandbox/bin/gh usr/local/bin/gh
       install -m 0755 ${crushlingSrc}/sandbox/bin/crushling-fetch usr/local/bin/
       install -m 0755 ${crushlingSrc}/sandbox/bin/crushling-share usr/local/bin/
+      mkdir -p usr/local/lib
+      install -m 0644 ${pipZipapp} usr/local/lib/pip.pyz
+      install -m 0755 ${pipWrapper} usr/local/bin/pip
+      ln -s pip usr/local/bin/pip3
 
       # Sandboxes run as the bridge's uid, which the base image doesn't know.
       # ssh refuses to start for a user with no passwd entry, so add one.
