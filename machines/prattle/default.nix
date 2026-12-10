@@ -351,13 +351,8 @@ in
   # starts. Surgical rather than templating the whole file: every other encoding
   # setting stays whatever jellyfin last wrote.
   #
-  # The codec list is what a GP104 can actually do. vp9 is absent because this
-  # ffmpeg has no vp9_cuvid, and av1 because Pascal has no AV1 decoder at all —
-  # ffmpeg advertising av1_cuvid says nothing about the silicon. mpeg4 is left
-  # off deliberately; NVDEC's mpeg4 path is unreliable on ASP content.
-  #
-  # Consequence worth knowing: changing these five in the UI will not survive a
-  # restart. Everything else in that file still will.
+  # GP104 decode list: vp9 is 8-bit only, no av1, mpeg4 is unreliable.
+  # HEVC encoding keeps HDR through a transcode. UI changes to these don't survive a restart.
   systemd.services.jellyfin-hwaccel = {
     description = "Point jellyfin at NVENC";
     wantedBy = [ "multi-user.target" ];
@@ -380,10 +375,12 @@ in
         -u "/EncodingOptions/EnableHardwareEncoding"     -v true \
         -u "/EncodingOptions/EnableEnhancedNvdecDecoder" -v true \
         -u "/EncodingOptions/EnableTonemapping"          -v true \
+        -u "/EncodingOptions/AllowHevcEncoding"          -v true \
+        -u "/EncodingOptions/EnableDecodingColorDepth10Vp9" -v false \
         "$E"
 
       "$X" ed -L -d "/EncodingOptions/HardwareDecodingCodecs/string" "$E"
-      for c in h264 hevc mpeg2video vc1; do
+      for c in h264 hevc mpeg2video vc1 vp9; do
         "$X" ed -L -s "/EncodingOptions/HardwareDecodingCodecs" \
           -t elem -n string -v "$c" "$E"
       done
@@ -392,6 +389,9 @@ in
       chmod 600 "$E"
     '';
   };
+
+  # jellyfin's home is /var/empty, so CUDA can't cache tonemap_cuda's JIT (~5 s per transcode).
+  systemd.services.jellyfin.environment.CUDA_CACHE_PATH = "/storage/.state/nixarr/jellyfin/cache/cuda";
 
   # ── Storage ──────────────────────────────────────────────────────────
   # All of it is bcachefs now. nixpkgs builds the out-of-tree module against
