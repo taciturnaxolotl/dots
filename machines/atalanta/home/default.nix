@@ -104,6 +104,7 @@ in
   atelier = {
     shell = {
       enable = true;
+      jj.musubi.enable = true;
     };
     terminal = {
       ghostty = {

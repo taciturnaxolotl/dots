@@ -16,7 +16,16 @@
   };
 
   atelier = {
-    shell.enable = true;
+    shell = {
+      enable = true;
+      jj.musubi = {
+        enable = true;
+        hub = {
+          enable = true;
+          advertise = "beef";
+        };
+      };
+    };
     terminal.ghostty = {
       enable = true;
       windowDecoration = true;

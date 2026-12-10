@@ -112,4 +112,22 @@ in
   yabai = prev.callPackage ../packages/yabai.nix {
     inherit (final.unstable) yabai;
   };
+
+  jj-musubi = prev.callPackage ../packages/jj-musubi.nix { };
+
+  # jj-musubi links jj-lib 0.48.0, so the jj CLI on the same repos has to
+  # match. Bump both together; drop this once nixpkgs reaches 0.48.
+  jujutsu-musubi = prev.jujutsu.overrideAttrs (
+    finalAttrs: _: {
+      version = "0.48.0";
+      src = prev.fetchFromGitHub {
+        owner = "jj-vcs";
+        repo = "jj";
+        tag = "v${finalAttrs.version}";
+        hash = "sha256-87Q+cDsedihfSwLeRjPeAdVTvgU74BmBrgiZ73NjAKs=";
+      };
+      cargoHash = "sha256-jjxp+fV/UfpZ/m8cJQPA4dH+sB8BQDjJJbjmUIq5w6U=";
+      doCheck = false;
+    }
+  );
 }
