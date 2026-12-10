@@ -352,7 +352,7 @@ in
   # setting stays whatever jellyfin last wrote.
   #
   # GP104 decode list: vp9 is 8-bit only, no av1, mpeg4 is unreliable.
-  # HEVC encoding keeps HDR through a transcode. UI changes to these don't survive a restart.
+  # HEVC encoding looks better than H.264 at transcode bitrates. UI changes to these don't survive a restart.
   systemd.services.jellyfin-hwaccel = {
     description = "Point jellyfin at NVENC";
     wantedBy = [ "multi-user.target" ];
