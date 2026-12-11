@@ -15,12 +15,17 @@ let
     enable = true;
     config = {
       ProgramArguments = [ musubi ] ++ args;
-      EnvironmentVariables.PATH =
-        lib.makeBinPath [
-          config.programs.jujutsu.package
-          config.programs.git.package
-        ]
-        + ":/usr/bin:/bin";
+      EnvironmentVariables = {
+        PATH =
+          lib.makeBinPath [
+            config.programs.jujutsu.package
+            config.programs.git.package
+          ]
+          + ":/usr/bin:/bin";
+        # The ssh config wraps fleet hosts in `zmx attach` unless this is set,
+        # and a RemoteCommand there makes `ssh beef musubi hub connect` fail.
+        ZMX_OFF = "1";
+      };
       KeepAlive = true;
       RunAtLoad = true;
       StandardOutPath = "${logDir}/${name}.log";
