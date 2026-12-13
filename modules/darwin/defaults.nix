@@ -154,6 +154,15 @@
       "com.apple.driver.AppleBluetoothMultitouch.mouse" = {
         MouseButtonMode = "TwoButton";
       };
+      "company.thebrowser.dia" = {
+        currentAppIconName = "candy";
+        displayPageTitleInURLBarEnabled = false;
+        toolbarShowFullURLsEnabledPreference = true;
+        openExternalLinksInLittleBrowserEnabled = false;
+        optionCommandClickLittleArcEntryPointEnabled = false;
+        globalLittleBrowserHotkeyEnabled = false;
+        disableShiftClickToOpenLinksInModal = true;
+      };
       "com.apple.WindowManager" = {
         EnableTiledWindowMargins = false;
       };
