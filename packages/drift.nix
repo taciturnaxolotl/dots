@@ -8,16 +8,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "drift";
-  version = "0.0.14";
+  version = "0.0.16";
 
   src = fetchFromGitHub {
     owner = "aymanbagabas";
     repo = "drift";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-BqftFoNiwPZkB6VXeDjXbesd8JfWsc5xd4ueRTJS5f0=";
+    hash = "sha256-Wxl+Rh7TTfj8WNNii7QVbuNlIsCljL3DPk/p7WNE2SU=";
   };
 
-  cargoHash = "sha256-+LVqftXPup2DpQdbhCJsJw5zopcxxX5lbDzATIm/1ZA=";
+  cargoHash = "sha256-ESD0tRwEoN8kBhpwI0YjJPLTFYl1UXHQNBtYXnv3g6o=";
 
   nativeBuildInputs = [ makeWrapper ];
 
