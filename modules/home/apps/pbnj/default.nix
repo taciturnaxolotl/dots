@@ -12,7 +12,7 @@ let
 
   # Platform-specific clipboard commands
   clipboardCopy =
-    if pkgs.stdenv.isDarwin then
+    if pkgs.stdenv.hostPlatform.isDarwin then
       "printf '%s' \"$url\" | pbcopy 2>/dev/null"
     else
       "echo \"$url\" | ${pkgs.wl-clipboard}/bin/wl-copy 2>/dev/null || echo \"$url\" | ${pkgs.xclip}/bin/xclip -selection clipboard 2>/dev/null";

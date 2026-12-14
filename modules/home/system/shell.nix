@@ -359,7 +359,7 @@ let
   };
 
   # nixpkgs' util-linux only builds col on Linux; on Darwin it comes with the OS.
-  colBin = if pkgs.stdenv.isDarwin then "/usr/bin/col" else "${pkgs.util-linux}/bin/col";
+  colBin = if pkgs.stdenv.hostPlatform.isDarwin then "/usr/bin/col" else "${pkgs.util-linux}/bin/col";
 
   # Pre-generated shell init scripts to avoid eval "$(cmd)" subprocess overhead at startup.
   zoxide-init = pkgs.runCommand "zoxide-init.zsh" { } ''
@@ -507,9 +507,9 @@ in
         alias -s py='$EDITOR'
         alias -s js='$EDITOR'
         alias -s ts='$EDITOR'
-        ${if pkgs.stdenv.isDarwin then "alias -s html=open" else ""}
+        ${if pkgs.stdenv.hostPlatform.isDarwin then "alias -s html=open" else ""}
 
-        ${lib.optionalString pkgs.stdenv.isDarwin ''
+        ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
           # Use Apple's toolchain for native builds. nix's cc/clang
           # don't wire in the macOS SDK, so cgo/cargo/cmake links fail
           # with "library not found" (e.g. -lresolv). Apple's cc
@@ -759,7 +759,7 @@ in
       "$HOME/go/bin"
       "$HOME/.local/bin"
     ]
-    ++ lib.optionals pkgs.stdenv.isDarwin [
+    ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
       "/opt/homebrew/bin"
       "/opt/homebrew/sbin"
       "/opt/local/bin"
@@ -777,7 +777,7 @@ in
       MANROFFOPT = "-c";
       MANPAGER = "sh -c '${colBin} -bx | ${pkgs.bat}/bin/bat -l man -p --theme=ansi'";
     }
-    // lib.optionalAttrs pkgs.stdenv.isDarwin {
+    // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
       HOMEBREW_PREFIX = "/opt/homebrew";
       HOMEBREW_CELLAR = "/opt/homebrew/Cellar";
       HOMEBREW_REPOSITORY = "/opt/homebrew";

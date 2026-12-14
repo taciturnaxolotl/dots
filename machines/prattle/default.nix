@@ -391,7 +391,8 @@ in
   };
 
   # jellyfin's home is /var/empty, so CUDA can't cache tonemap_cuda's JIT (~5 s per transcode).
-  systemd.services.jellyfin.environment.CUDA_CACHE_PATH = "/storage/.state/nixarr/jellyfin/cache/cuda";
+  systemd.services.jellyfin.environment.CUDA_CACHE_PATH =
+    "/storage/.state/nixarr/jellyfin/cache/cuda";
 
   # ── Storage ──────────────────────────────────────────────────────────
   # All of it is bcachefs now. nixpkgs builds the out-of-tree module against
