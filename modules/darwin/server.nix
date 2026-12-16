@@ -23,6 +23,7 @@ in
         enable = true;
         environmentFile = config.age.secrets.attic-push.path;
         settings = {
+          activation_timeout = "600s";
           cache_push_cmd = [ (lib.getExe (stoker.cachePush pkgs)) ];
           auth = {
             mode = "tailscale";
