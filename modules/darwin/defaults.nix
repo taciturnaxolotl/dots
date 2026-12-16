@@ -162,6 +162,20 @@
         optionCommandClickLittleArcEntryPointEnabled = false;
         globalLittleBrowserHotkeyEnabled = false;
         disableShiftClickToOpenLinksInModal = true;
+        # AI off, as far as local prefs allow (no master switch exists)
+        askOnPageEnabled = false;
+        enablePageContentExtraction = false;
+        gptSiteSearchEnabled = false;
+        arcMaxAutoOptInEnabled = false;
+        tidyTabsEnabled = false;
+        renameDownloadsEnabled = false;
+        renamePinnedTabsEnabled = false;
+        shouldShareUsageData = false;
+        transientFeatureFlagOverrides = lib.concatStringsSep "|" (
+          lib.mapAttrsToList (k: v: "${k}=${if builtins.isBool v then lib.boolToString v else toString v}") (
+            import ./dia-flags.nix
+          )
+        );
       };
       "com.apple.WindowManager" = {
         EnableTiledWindowMargins = false;
