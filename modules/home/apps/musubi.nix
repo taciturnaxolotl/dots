@@ -11,9 +11,10 @@ let
 
   # launchd starts agents with a bare PATH; the daemon shells out to ssh and
   # git, and the jj it finds must match the jj-lib musubi links.
-  agent = name: args: {
+  agent = name: label: args: {
     enable = true;
     config = {
+      Label = label;
       ProgramArguments = [ musubi ] ++ args;
       EnvironmentVariables = {
         PATH =
@@ -52,10 +53,10 @@ in
     programs.jujutsu.package = pkgs.jujutsu-musubi;
 
     launchd.agents = {
-      musubi-daemon = agent "daemon" [ "daemon" ];
+      musubi-daemon = agent "daemon" "io.github.bos.musubi" [ "daemon" ];
     }
     // lib.optionalAttrs cfg.hub.enable {
-      musubi-hub = agent "hub" [
+      musubi-hub = agent "hub" "io.github.bos.musubi.hub" [
         "hub"
         "--advertise"
         cfg.hub.advertise
