@@ -69,6 +69,39 @@
     enableStealthMode = true;
   };
 
+  # spotlight exclusions; editing the plist needs Full Disk Access
+  system.activationScripts.postActivation.text =
+    let
+      home = config.users.users.${config.system.primaryUser}.home;
+      excluded = map (p: "${home}/${p}") [
+        "code"
+        "dots"
+        "go"
+        "bcd"
+      ];
+    in
+    ''
+      /usr/bin/mdutil -i on / >/dev/null || true
+      /usr/bin/mdutil -i off /nix >/dev/null 2>&1 || true
+
+      plist=/System/Volumes/Data/.Spotlight-V100/VolumeConfiguration.plist
+      pb=/usr/libexec/PlistBuddy
+      if [ -r "$plist" ]; then
+        $pb -c "Print :Exclusions" "$plist" >/dev/null 2>&1 || $pb -c "Add :Exclusions array" "$plist"
+        changed=
+        for p in ${lib.escapeShellArgs excluded}; do
+          [ -e "$p" ] || continue
+          if ! $pb -c "Print :Exclusions" "$plist" | sed 's/^ *//' | grep -qxF "$p"; then
+            $pb -c "Add :Exclusions:0 string $p" "$plist"
+            changed=1
+          fi
+        done
+        [ -n "$changed" ] && /usr/bin/killall mds 2>/dev/null || true
+      else
+        echo "spotlight: can't read $plist, give the terminal Full Disk Access" >&2
+      fi
+    '';
+
   # Common macOS defaults
   system.defaults = {
     dock = {
