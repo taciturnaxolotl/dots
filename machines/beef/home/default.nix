@@ -80,6 +80,7 @@
   };
 
   programs.zsh.initContent = ''
+    export HYPER_URL="https://hyper.charmcli.dev"
     export PATH="$HOME/.cargo/bin:$PATH"
   '';
 
