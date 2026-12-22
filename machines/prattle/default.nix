@@ -847,6 +847,9 @@ in
   # Fix Transmission umask so Radarr/Sonarr can read downloaded files
   systemd.services.transmission.serviceConfig.UMask = lib.mkForce "0002";
 
+  # Archive torrents hold ~1000 files each; the default soft limit of 1024 stops them with EMFILE
+  systemd.services.transmission.serviceConfig.LimitNOFILE = 65536;
+
   # Fix Transmission RPC host whitelist — nixarr doesn't set rpc-host-whitelist-enabled,
   # so Transmission defaults it to true with an empty host list, blocking Tailscale Serve.
   # Append a second ExecStartPre that patches settings.json after nixarr's prestart creates it.
@@ -892,30 +895,54 @@ in
       # arrs stay reachable, and ProtonVPN's NAT-PMP gateway (10.2.0.1) falls
       # inside that range. A /32 wins on longest-prefix match and puts the
       # gateway back on wg0. Runs as root ("+"), still inside the netns.
-      ExecStartPre = "+${pkgs.writeShellScript "protonvpn-pf-route" ''
+      #
+      # The forwarded port changes on reconnect, so the loop keeps it open in its
+      # own chain; nixarr's rules only ever allow the static peerPort.
+      ExecStartPre = "+${pkgs.writeShellScript "protonvpn-pf-setup" ''
         ${pkgs.iproute2}/bin/ip route replace 10.2.0.1/32 dev wg0
+        ${pkgs.iptables}/bin/iptables -N proton-pf 2>/dev/null || ${pkgs.iptables}/bin/iptables -F proton-pf
+        ${pkgs.iptables}/bin/iptables -C INPUT -i wg0 -j proton-pf 2>/dev/null \
+          || ${pkgs.iptables}/bin/iptables -A INPUT -i wg0 -j proton-pf
       ''}";
+      AmbientCapabilities = [
+        "CAP_NET_ADMIN"
+        "CAP_NET_RAW"
+      ];
 
       ExecStart = pkgs.writeShellScript "protonvpn-port-forward" ''
         sleep 5
         GATEWAY=10.2.0.1
+        # Transmission's RPC binds to the netns address, not localhost
+        RPC=http://192.168.15.1:9091/transmission/rpc
+        CURRENT=
+
+        apply_port() {
+          for proto in tcp udp; do
+            ${pkgs.iptables}/bin/iptables -A proton-pf -p "$proto" --dport "$1" -j ACCEPT || return 1
+          done
+          SID=$(${pkgs.curl}/bin/curl -s -m 10 -D - -o /dev/null "$RPC" \
+            | ${pkgs.gnused}/bin/sed -n 's/^X-Transmission-Session-Id: *\([^[:space:]]*\).*/\1/Ip')
+          ${pkgs.curl}/bin/curl -sf -m 10 "$RPC" \
+            -H "X-Transmission-Session-Id: $SID" \
+            --data "{\"method\":\"session-set\",\"arguments\":{\"peer-port\":$1}}" \
+            | ${pkgs.gnugrep}/bin/grep -q '"result":"success"'
+        }
+
         echo "starting NAT-PMP loop, gateway=$GATEWAY"
         while true; do
           TCP_OUT=$(${pkgs.libnatpmp}/bin/natpmpc -a 1 0 tcp 60 -g "$GATEWAY" 2>&1) || true
           ${pkgs.libnatpmp}/bin/natpmpc -a 1 0 udp 60 -g "$GATEWAY" >/dev/null 2>&1 || true
-          echo "natpmpc: $TCP_OUT" | head -1
           PORT=$(echo "$TCP_OUT" | ${pkgs.gawk}/bin/awk '/Mapped public port/ {print $4}')
-          if [ -n "$PORT" ] && [ "$PORT" -ne 0 ] 2>/dev/null; then
-            echo "mapped port $PORT, updating transmission"
-            SID=$(${pkgs.curl}/bin/curl -s http://localhost:9091/transmission/rpc 2>&1 | ${pkgs.gnused}/bin/sed -n 's/.*X-Transmission-Session-Id: //p')
-            if [ -n "$SID" ]; then
-              ${pkgs.curl}/bin/curl -s -X POST \
-                "http://localhost:9091/transmission/rpc" \
-                -H "X-Transmission-Session-Id: $SID" \
-                -H "Content-Type: application/json" \
-                --data "{\"method\":\"session-set\",\"arguments\":{\"peer-port\":$PORT}}" \
-                >/dev/null 2>&1 || true
-              echo "transmission port updated to $PORT"
+          if ! [ "$PORT" -gt 0 ] 2>/dev/null; then
+            echo "no port mapped: $(echo "$TCP_OUT" | tail -1)"
+          elif [ "$PORT" != "$CURRENT" ]; then
+            ${pkgs.iptables}/bin/iptables -F proton-pf
+            if apply_port "$PORT"; then
+              CURRENT=$PORT
+              echo "transmission now listening on forwarded port $PORT"
+            else
+              CURRENT=
+              echo "mapped port $PORT but could not apply it, retrying"
             fi
           fi
           sleep 45
