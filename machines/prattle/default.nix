@@ -577,6 +577,9 @@ in
         incomplete-dir = "/storage/torrents/.incomplete";
         incomplete-dir-enabled = true;
         rpc-host-whitelist-enabled = false;
+        dht-enabled = false;
+        lpd-enabled = false;
+        peer-limit-global = 300;
       };
     };
   };
