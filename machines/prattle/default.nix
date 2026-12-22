@@ -579,7 +579,9 @@ in
         rpc-host-whitelist-enabled = false;
         dht-enabled = false;
         lpd-enabled = false;
-        peer-limit-global = 300;
+        peer-limit-global = 1000;
+        # Stalled archive torrents would otherwise hold the queue slots ahead of new grabs
+        download-queue-enabled = false;
       };
     };
   };
@@ -946,6 +948,45 @@ in
             fi
           fi
           sleep 45
+        done
+      '';
+    };
+  };
+
+  # ── ProtonVPN tunnel watchdog ─────────────────────────────────────────
+  # Something upstream occasionally blackholes a single WireGuard UDP flow while
+  # Proton itself stays reachable. Moving to a new source port recovers it.
+  systemd.services.protonvpn-watchdog = {
+    description = "Move WireGuard to a new source port when the ProtonVPN tunnel goes quiet";
+    bindsTo = [ "wg.service" ];
+    after = [ "wg.service" ];
+    wantedBy = [
+      "multi-user.target"
+      "wg.service"
+    ];
+    serviceConfig = {
+      Restart = "always";
+      RestartSec = 10;
+      NetworkNamespacePath = "/run/netns/wg";
+      CapabilityBoundingSet = [
+        "CAP_NET_ADMIN"
+        "CAP_NET_RAW"
+      ];
+      ExecStart = pkgs.writeShellScript "protonvpn-watchdog" ''
+        fails=0
+        while ${pkgs.coreutils}/bin/sleep 20; do
+          if ${pkgs.iputils}/bin/ping -q -I wg0 -c 3 -W 3 10.2.0.1 >/dev/null 2>&1; then
+            [ "$fails" -ge 3 ] && echo "tunnel is back after $fails failed checks"
+            fails=0
+            continue
+          fi
+          fails=$((fails + 1))
+          # each failed check takes ~30s, so this is roughly every 3 minutes
+          if [ $((fails % 6)) -eq 0 ]; then
+            port=$((RANDOM % 20000 + 40000))
+            echo "tunnel quiet for $fails checks, moving to source port $port"
+            ${pkgs.wireguard-tools}/bin/wg set wg0 listen-port "$port"
+          fi
         done
       '';
     };
