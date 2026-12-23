@@ -69,6 +69,8 @@ in
         incomplete-dir-enabled = true;
         rpc-host-whitelist-enabled = false;
         peer-limit-global = 1000;
+        speed-limit-up-enabled = true;
+        speed-limit-up = 2500;
         # Stalled archive torrents would otherwise hold the queue slots ahead of new grabs
         download-queue-enabled = false;
       };
