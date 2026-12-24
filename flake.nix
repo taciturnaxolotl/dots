@@ -144,7 +144,6 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
-    # Prebuilt release binary; `nix flake update rex` moves to the newest preview.
     rex = {
       url = "https://pkgs.superlogical.com/rex/nix/preview.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
