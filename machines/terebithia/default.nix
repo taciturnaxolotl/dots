@@ -850,8 +850,6 @@ in
   };
 
   # ── Prattle reverse proxies (over Tailscale) ─────────────────────────
-  services.caddy.virtualHosts."jellyfin.dunkirk.sh".extraConfig = proxyTo "prattle:8096";
-
   # Spindle (Tangled CI) runs on prattle for KVM microVMs; terebithia is the
   # public front. Proxy over Tailscale to prattle's spindle HTTP port.
   services.caddy.virtualHosts."spindle.dunkirk.sh" = {
