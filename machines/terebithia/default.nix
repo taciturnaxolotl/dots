@@ -608,6 +608,7 @@ in
     repository = "https://github.com/taciturnaxolotl/cedarengine";
     secretsFile = config.age.secrets.cedarengine.path;
     healthUrl = "https://cedarengine.dunkirk.sh/health";
+    environment.EXTENSION_IDS = "eigagdlhchdhhinhgomnjccgadlcpfpi";
   };
 
   # No secretsFile, because the planner has no credentials of its own: it
