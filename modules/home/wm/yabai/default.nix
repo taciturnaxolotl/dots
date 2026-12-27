@@ -64,6 +64,7 @@ let
 
   skhdrc = pkgs.writeText "skhdrc" (cfg.skhdConfig + "\n" + cfg.extraSkhdConfig);
   skhdLogDir = "${config.home.homeDirectory}/Library/Logs/skhd";
+  signed = config.atelier.signedApps.apps;
 in
 {
   options.atelier.wm.yabai = {
@@ -234,11 +235,21 @@ in
       '';
     };
 
+    atelier.signedApps.apps = {
+      yabai.package = cfg.package;
+      skhd = {
+        package = cfg.skhdPackage;
+        # macOS refuses osascript's Apple events from a bundle without this.
+        infoPlist.NSAppleEventsUsageDescription = "Runs keyboard shortcuts that control other apps.";
+      };
+    };
+
     launchd.agents.yabai = {
       enable = true;
+      restartTriggers = [ signed.yabai.bundle ];
       config = {
         ProgramArguments = [
-          yabaiExe
+          signed.yabai.executable
           "-c"
           "${config.home.homeDirectory}/.yabairc"
         ];
@@ -255,9 +266,10 @@ in
     # services.skhd omits it, leaving an unchanging plist and a stale daemon.
     launchd.agents.skhd = {
       enable = true;
+      restartTriggers = [ signed.skhd.bundle ];
       config = {
         ProgramArguments = [
-          (lib.getExe cfg.skhdPackage)
+          signed.skhd.executable
           "-c"
           "${skhdrc}"
         ];
