@@ -3,10 +3,7 @@
   yabai,
 }:
 
-# Upstream's scripting addition can't find its hooks in the macOS 27 Dock, so
-# space commands exit 0 and do nothing. 27.3 also rejects yabai's usual way of
-# moving windows between spaces. This branch is upstream master plus fixes for
-# both. Dock updates can break it again: run `make dock-check` in the source.
+# Upstream master plus macOS 27.3 space fixes. After a Dock update, run `make dock-check` in the source.
 # https://github.com/koekeishiya/yabai/issues/2832
 # https://github.com/koekeishiya/yabai/issues/2853
 yabai.overrideAttrs (old: {
