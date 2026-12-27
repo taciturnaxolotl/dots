@@ -137,6 +137,8 @@ in
 
   # `hashedPasswordFile` is a no-op while users.mutableUsers is true: NixOS only
   # applies it when the account is created and defers to local changes after.
+    # TMDB_API_KEY and MAKEMKV_PERMA_KEY
+    arm.file = ../../secrets/arm.age;
   # Setting mutableUsers = false would fix that declaratively but would also
   # lock the console for kierank, who has no hashedPassword at all. So sync it
   # here instead — idempotent, runs after agenix has decrypted, and keeps the
@@ -677,8 +679,7 @@ in
   atelier.services.arm = {
     enable = false;
     nvidiaGpu = true;
-    tmdbApiKey = "d02571bf8c4e4d232a05dc9a764992db";
-    makemkvKey = "T-BSaJ6gwgMx4eIggWkVYXiVP_6zehm7WAO9dEydvzOHFHoZ6YQ82BL5cGpYDxvyRWnS";
+    secretsFile = config.age.secrets.arm.path;
   };
 
   # GlobalProtect → Tailscale subnet router. The gateway is a full tunnel

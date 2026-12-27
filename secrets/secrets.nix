@@ -132,4 +132,7 @@ in
   "smb-kierank.age".publicKeys = [
     kierank
   ];
+  "arm.age".publicKeys = [
+    kierank
+  ];
 }

@@ -2,9 +2,7 @@
 #
 # Runs the official ARM Docker image with optical drive passthrough.
 # Rips DVDs/Blu-rays/CDs and outputs to /storage/media for Jellyfin.
-# Expects two secrets in prattle config:
-#   age.secrets.arm-tmdb  → TMDB API key
-#   age.secrets.arm-makemkv → MakeMKV permanent key
+# Expects an agenix env file with TMDB_API_KEY and MAKEMKV_PERMA_KEY.
 
 {
   config,
@@ -99,16 +97,9 @@ in
       description = "Whether to pass NVIDIA GPU to the container for hardware transcoding";
     };
 
-    tmdbApiKey = lib.mkOption {
+    secretsFile = lib.mkOption {
       type = lib.types.str;
-      default = "";
-      description = "TMDB API key for metadata lookups";
-    };
-
-    makemkvKey = lib.mkOption {
-      type = lib.types.str;
-      default = "";
-      description = "MakeMKV permanent registration key";
+      description = "Path to an env file with TMDB_API_KEY and MAKEMKV_PERMA_KEY";
     };
   };
 
@@ -181,13 +172,17 @@ in
       description = "Generate ARM configuration";
       wantedBy = [ "multi-user.target" ];
       before = [ "docker-arm.service" ];
-      serviceConfig.Type = "oneshot";
+      serviceConfig = {
+        Type = "oneshot";
+        EnvironmentFile = cfg.secretsFile;
+        UMask = "0077";
+      };
       script = ''
         mkdir -p /storage/arm/config
-        cat > /storage/arm/config/arm.yaml << 'EOF'
+        cat > /storage/arm/config/arm.yaml << EOF
         METADATA_PROVIDER: "tmdb"
-        TMDB_API_KEY: "${cfg.tmdbApiKey}"
-        MAKEMKV_PERMA_KEY: "${cfg.makemkvKey}"
+        TMDB_API_KEY: "$TMDB_API_KEY"
+        MAKEMKV_PERMA_KEY: "$MAKEMKV_PERMA_KEY"
         MANUAL_WAIT: false
         RIPMETHOD: "mkv"
         RIPMETHOD_DVD: "mkv"
@@ -200,6 +195,7 @@ in
         CHMOD_VALUE: 777
         SET_MEDIA_PERMISSIONS: false
         EOF
+        chown arm:arm /storage/arm/config/arm.yaml
       '';
     };
 
