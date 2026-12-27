@@ -47,13 +47,8 @@ in
       };
     };
 
-    bazarr = {
-      enable = true;
-      settings-sync = {
-        sonarr.enable = true;
-        radarr.enable = true;
-      };
-    };
+    # Its settings-sync posts JSON, which bazarr answers OK and ignores; media-settings.nix connects it.
+    bazarr.enable = true;
 
     transmission = {
       enable = true;

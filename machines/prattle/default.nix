@@ -20,6 +20,7 @@ in
     ./disk-config.nix
     ./home-manager.nix
     ./media.nix
+    ./media-settings.nix
 
     (inputs.import-tree ../../modules/shared)
     (inputs.import-tree ../../modules/nixos)
@@ -136,6 +137,8 @@ in
       file = ../../secrets/crushling.age;
       owner = "crushling";
     };
+    # TMDB_API_KEY and MAKEMKV_PERMA_KEY
+    arm.file = ../../secrets/arm.age;
     photoprism = {
       file = ../../secrets/photoprism.age;
       owner = "photoprism";
@@ -144,8 +147,6 @@ in
 
   # `hashedPasswordFile` is a no-op while users.mutableUsers is true: NixOS only
   # applies it when the account is created and defers to local changes after.
-    # TMDB_API_KEY and MAKEMKV_PERMA_KEY
-    arm.file = ../../secrets/arm.age;
   # Setting mutableUsers = false would fix that declaratively but would also
   # lock the console for kierank, who has no hashedPassword at all. So sync it
   # here instead — idempotent, runs after agenix has decrypted, and keeps the
@@ -400,7 +401,6 @@ in
     '';
   };
 
-  # jellyfin's home is /var/empty, so CUDA can't cache tonemap_cuda's JIT (~5 s per transcode).
   # Pulling a subtitle out of a big remux means reading the whole file, minutes of
   # a player waiting on a track the first time. This plugin does it when a library
   # scan finds the file instead. Only installed if missing: jellyfin updates its own
@@ -441,6 +441,7 @@ in
   # Plugins only load at startup.
   systemd.services.jellyfin.restartTriggers = [ subtitleExtract ];
 
+  # jellyfin's home is /var/empty, so CUDA can't cache tonemap_cuda's JIT (~5 s per transcode).
   systemd.services.jellyfin.environment.CUDA_CACHE_PATH =
     "/storage/.state/nixarr/jellyfin/cache/cuda";
 
@@ -739,18 +740,6 @@ in
       "10.40.0.0/16"
       "163.11.0.0/16"
     ];
-  };
-
-  # Root folders and hardlinks for Sonarr/Radarr
-  services.sonarr.settings.mediaManagement = {
-    useHardlinksInsteadOfCopy = true;
-    recycleBin = "/storage/.trash";
-    recycleBinCleanupDays = 7;
-  };
-  services.radarr.settings.mediaManagement = {
-    useHardlinksInsteadOfCopy = true;
-    recycleBin = "/storage/.trash";
-    recycleBinCleanupDays = 7;
   };
 
   services.prowlarr.settings.auth.required = "DisabledForLocalAddresses";

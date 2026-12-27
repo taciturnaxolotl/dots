@@ -135,4 +135,7 @@ in
   "arm.age".publicKeys = [
     kierank
   ];
+  "media-settings.age".publicKeys = [
+    kierank
+  ];
 }
