@@ -3,19 +3,20 @@
   yabai,
 }:
 
-# Upstream v7.1.25 has no macOS 27 support: the scripting addition loads, fails
-# its version check, and skips patching the Dock entirely, so every space
-# command exits 0 and does nothing. This fork carries the macOS 27 Dock offsets,
-# all seven verified against this machine's Dock before adopting it.
-# https://github.com/koekeishiya/yabai/issues/2802
+# Upstream's scripting addition can't find its hooks in the macOS 27 Dock, so
+# space commands exit 0 and do nothing. 27.3 also rejects yabai's usual way of
+# moving windows between spaces. This branch is upstream master plus fixes for
+# both. Dock updates can break it again: run `make dock-check` in the source.
+# https://github.com/koekeishiya/yabai/issues/2832
+# https://github.com/koekeishiya/yabai/issues/2853
 yabai.overrideAttrs (old: {
   version = "7.1.25-goldengate";
 
   src = fetchFromGitHub {
-    owner = "AhsanFazal";
+    owner = "BipinBelbase";
     repo = "yabai";
-    rev = "ad0a12d63f639534a296a1d065b0d04979f1b4db";
-    hash = "sha256-CFC9KuBw7oyOjL5t8D+JIdk6/cdSh91J/K/8XA3v3aE=";
+    rev = "dec25faf86f581bbd0e0be9ee15fe4ae7a7a7b43";
+    hash = "sha256-iZB43ihhRMDOx844I+7Fd72RjekqIu52yG38Dgzzygg=";
   };
 
   # dyld refuses to dlopen a Mach-O without LC_UUID, and nixpkgs strips it for
@@ -29,7 +30,7 @@ yabai.overrideAttrs (old: {
   doInstallCheck = false;
 
   meta = old.meta // {
-    homepage = "https://github.com/AhsanFazal/yabai";
+    homepage = "https://github.com/BipinBelbase/yabai";
     platforms = [ "aarch64-darwin" ];
   };
 })
