@@ -7,6 +7,13 @@
 }:
 let
   tangledPkgs = inputs.tangled.packages.${pkgs.stdenv.hostPlatform.system};
+  subtitleExtract = pkgs.fetchzip rec {
+    pname = "jellyfin-plugin-subtitle-extract";
+    version = "8.0.0.0";
+    url = "https://repo.jellyfin.org/files/plugin/subtitle-extract/subtitle-extract_${version}.zip";
+    hash = "sha256-38CrbKSjizHNSkQ2IrcWcQE1YeUfVN0ZZsjCDhV0/CM=";
+    stripRoot = false;
+  };
 in
 {
   imports = [
@@ -394,6 +401,46 @@ in
   };
 
   # jellyfin's home is /var/empty, so CUDA can't cache tonemap_cuda's JIT (~5 s per transcode).
+  # Pulling a subtitle out of a big remux means reading the whole file, minutes of
+  # a player waiting on a track the first time. This plugin does it when a library
+  # scan finds the file instead. Only installed if missing: jellyfin updates its own
+  # plugins, and needs the folder writable. The setting below has scans use it.
+  systemd.services.jellyfin-subtitle-extract = {
+    description = "Install jellyfin's Subtitle Extract plugin";
+    wantedBy = [ "jellyfin.service" ];
+    before = [ "jellyfin.service" ];
+    after = [ "storage.mount" ];
+    requires = [ "storage.mount" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      set -euo pipefail
+      P=/storage/.state/nixarr/jellyfin/data/plugins
+      # Jellyfin makes this on first run.
+      [ -d "$P" ] || exit 0
+
+      if ! compgen -G "$P/Subtitle Extract_*" >/dev/null; then
+        D="$P/Subtitle Extract_${subtitleExtract.version}"
+        mkdir "$D"
+        cp ${subtitleExtract}/* "$D/"
+        chown -R jellyfin:media "$D"
+        chmod -R u=rwX,g=rwX,o=rX "$D"
+      fi
+
+      C="$P/configurations/Jellyfin.Plugin.SubtitleExtract.xml"
+      mkdir -p "$P/configurations"
+      [ -f "$C" ] || echo '<PluginConfiguration><ExtractionDuringLibraryScan>true</ExtractionDuringLibraryScan></PluginConfiguration>' > "$C"
+      ${pkgs.xmlstarlet}/bin/xmlstarlet ed -L \
+        -u "/PluginConfiguration/ExtractionDuringLibraryScan" -v true "$C"
+      chown jellyfin:media "$P/configurations" "$C"
+      chmod 600 "$C"
+    '';
+  };
+  # Plugins only load at startup.
+  systemd.services.jellyfin.restartTriggers = [ subtitleExtract ];
+
   systemd.services.jellyfin.environment.CUDA_CACHE_PATH =
     "/storage/.state/nixarr/jellyfin/cache/cuda";
 
