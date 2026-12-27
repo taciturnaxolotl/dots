@@ -135,7 +135,16 @@ in
   "arm.age".publicKeys = [
     kierank
   ];
-  "media-settings.age".publicKeys = [
+  "media/darkpeers.age".publicKeys = [
+    kierank
+  ];
+  "media/jellyfin.age".publicKeys = [
+    kierank
+  ];
+  "media/ruddarr-url.age".publicKeys = [
+    kierank
+  ];
+  "media/ruddarr-password.age".publicKeys = [
     kierank
   ];
 }

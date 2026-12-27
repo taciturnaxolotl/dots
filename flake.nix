@@ -356,6 +356,9 @@
         }
       );
 
+      # Starts the real apps in a VM. Run with: nix build .#checks.x86_64-linux.media
+      checks.x86_64-linux.media = nixpkgs.legacyPackages.x86_64-linux.testers.runNixOSTest ./tests/media.nix;
+
       formatter = forSystems (system: nixpkgs.legacyPackages.${system}.nixfmt-tree);
 
       # Deploys go through stoker (see lib/stoker.nix); the shell just has its CLI.

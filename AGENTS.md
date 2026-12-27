@@ -128,6 +128,16 @@ Services that don't fit the factory pattern (herald, bore/frps, tangled knot/spi
 5. Import the module (or rely on `import-tree` if it auto-discovers from `modules/nixos/`).
 6. If Caddy is the proxy: the factory handles TLS automatically using Cloudflare DNS. Caddy needs `EnvironmentFile` pointing to the cloudflare secret (already wired in terebithia's `default.nix`).
 
+## Media App Settings
+
+`atelier.media` (`modules/nixos/services/media.nix` and `media.py`) declares what Sonarr, Radarr, Prowlarr, Bazarr, Seerr and Jellyfin keep in their own databases; prattle's values are in `machines/prattle/media-settings.nix`. A timer applies them two minutes after a deploy and daily, never during activation. nixarr still runs the apps and Recyclarr still owns quality profiles.
+
+```bash
+media-settings diff    # on prattle: what would change
+media-settings apply   # apply now
+nix build .#checks.x86_64-linux.media -L   # VM test against the real apps; needs KVM, so run it on prattle
+```
+
 ## Secrets Management
 
 - **Tool**: agenix, run from inside `secrets/`: `cd secrets && agenix -e <name>.age`
