@@ -471,6 +471,9 @@ in
     enable = true;
     interval = "weekly";
   };
+  # Left to their timer: a deploy that restarts one waits the hours it takes, then times out and rolls back.
+  systemd.services.bcachefs-scrub-root.restartIfChanged = false;
+  systemd.services.bcachefs-scrub-storage.restartIfChanged = false;
 
   services.smartd = {
     enable = true;
