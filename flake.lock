@@ -952,11 +952,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796764941,
-        "narHash": "sha256-nSFUIopcQIEj4rTa5rs8aWF+kUGpfuxCvMc4WnQhzDQ=",
+        "lastModified": 1798432453,
+        "narHash": "sha256-/5F56mRrLnUevFGS0OTgCyXyt7OToYFxyn2uLl/wnDU=",
         "ref": "refs/heads/main",
-        "rev": "fd10bf46890973a1c2bf4723bfb309f15214eacb",
-        "revCount": 60,
+        "rev": "b5d14521bf668399abd53db32061e33b23ee59e2",
+        "revCount": 62,
         "type": "git",
         "url": "https://tangled.org/dunkirk.sh/stoker"
       },
