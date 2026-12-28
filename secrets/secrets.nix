@@ -141,10 +141,4 @@ in
   "media/jellyfin.age".publicKeys = [
     kierank
   ];
-  "media/ruddarr-url.age".publicKeys = [
-    kierank
-  ];
-  "media/ruddarr-password.age".publicKeys = [
-    kierank
-  ];
 }

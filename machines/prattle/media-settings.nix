@@ -1,37 +1,21 @@
-# What the media apps are set to; `atelier.media` (modules/nixos/services/media.nix) applies it.
+# What the media apps are set to; `atelier.media` (modules/nixos/services/media) applies it.
+# Ruddarr isn't here: the app keeps its own webhook in Sonarr and Radarr, with an address it renews daily.
 { config, ... }:
 let
   inherit (config.age) secrets;
-  ruddarr = {
-    type = "Webhook";
-    settings = {
-      url._secret = secrets."media/ruddarr-url".path;
-      password._secret = secrets."media/ruddarr-password".path;
-    };
-  };
 in
 {
   age.secrets = {
     "media/darkpeers".file = ../../secrets/media/darkpeers.age;
     "media/jellyfin".file = ../../secrets/media/jellyfin.age;
-    "media/ruddarr-url".file = ../../secrets/media/ruddarr-url.age;
-    "media/ruddarr-password".file = ../../secrets/media/ruddarr-password.age;
   };
 
   atelier.media = {
     enable = true;
 
-    recycleBin.path = "/storage/.trash";
-
-    # The quality profiles are Recyclarr's.
-    movies = {
-      path = "/storage/media/library/movies";
-      quality = "HD Bluray + WEB";
-    };
-    shows = {
-      path = "/storage/media/library/shows";
-      quality = "WEB-1080p";
-    };
+    movies.quality = "HD Bluray + WEB";
+    shows.quality = "WEB-1080p";
+    recycleBin = "/storage/.trash";
 
     indexers = {
       "1337x".cloudflare = true;
@@ -64,45 +48,33 @@ in
         "tvsubtitles"
         "yifysubtitles"
       ];
-      # After the backups. Files already done are skipped.
+      # After the backups.
       extractAt = "04:30";
     };
 
-    sonarr = {
-      notifications.Ruddarr = ruddarr;
-      settings = {
-        mediamanagement.copyUsingHardlinks = true;
-        naming = {
-          renameEpisodes = false;
-          standardEpisodeFormat = "{Series Title} - S{season:00}E{episode:00} - {Episode Title} {Quality Full}";
-          dailyEpisodeFormat = "{Series Title} - {Air-Date} - {Episode Title} {Quality Full}";
-          animeEpisodeFormat = "{Series Title} - S{season:00}E{episode:00} - {Episode Title} {Quality Full}";
-          seriesFolderFormat = "{Series Title}";
-          seasonFolderFormat = "Season {season}";
-          specialsFolderFormat = "Specials";
-        };
-      };
-    };
-
-    radarr = {
-      notifications.Ruddarr = ruddarr;
-      settings = {
-        mediamanagement.copyUsingHardlinks = true;
-        naming = {
-          renameMovies = false;
-          standardMovieFormat = "{Movie Title} ({Release Year}) {Quality Full}";
-          movieFolderFormat = "{Movie Title} ({Release Year})";
-        };
-      };
-    };
-
     jellyfin = {
-      url = "http://prattle:8096";
       apiKeyFile = secrets."media/jellyfin".path;
       scanEvery = 12;
       libraries.Videos = {
         type = "homevideos";
         paths = [ "/storage/media/library/videos" ];
+      };
+      # The P4000 (GP104): vp9 is 8-bit only, no av1, mpeg4 is unreliable. HEVC looks better than H.264 at
+      # transcode bitrates.
+      encoding = {
+        HardwareAccelerationType = "nvenc";
+        EnableHardwareEncoding = true;
+        EnableEnhancedNvdecDecoder = true;
+        EnableTonemapping = true;
+        AllowHevcEncoding = true;
+        EnableDecodingColorDepth10Vp9 = false;
+        HardwareDecodingCodecs = [
+          "h264"
+          "hevc"
+          "mpeg2video"
+          "vc1"
+          "vp9"
+        ];
       };
     };
   };

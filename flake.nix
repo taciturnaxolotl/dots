@@ -139,6 +139,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Read for the names of its quality profiles; Recyclarr fetches its own copy.
+    trash-guides = {
+      url = "github:TRaSH-Guides/Guides";
+      flake = false;
+    };
+
     stoker = {
       url = "git+https://tangled.org/dunkirk.sh/stoker";
       inputs.nixpkgs.follows = "nixpkgs-unstable";

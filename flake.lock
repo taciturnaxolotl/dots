@@ -833,6 +833,7 @@
         "tangle-of-trust": "tangle-of-trust",
         "tangled": "tangled",
         "terminal-wakatime": "terminal-wakatime",
+        "trash-guides": "trash-guides",
         "wakatime-ls": "wakatime-ls"
       }
     },
@@ -1126,6 +1127,22 @@
       "original": {
         "type": "tarball",
         "url": "https://media.timeless.co/type/Timeless-Type-Family-1.094.zip"
+      }
+    },
+    "trash-guides": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798346831,
+        "narHash": "sha256-Tb1F29Lzp3L5oBMb0IYG7GasqgNUJbm+y4HVMuBUrEk=",
+        "owner": "TRaSH-Guides",
+        "repo": "Guides",
+        "rev": "51ee0123f6375f2fcf4d2eaf87441bcce6cf08ae",
+        "type": "github"
+      },
+      "original": {
+        "owner": "TRaSH-Guides",
+        "repo": "Guides",
+        "type": "github"
       }
     },
     "treefmt-nix": {

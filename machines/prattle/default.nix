@@ -7,13 +7,6 @@
 }:
 let
   tangledPkgs = inputs.tangled.packages.${pkgs.stdenv.hostPlatform.system};
-  subtitleExtract = pkgs.fetchzip rec {
-    pname = "jellyfin-plugin-subtitle-extract";
-    version = "8.0.0.0";
-    url = "https://repo.jellyfin.org/files/plugin/subtitle-extract/subtitle-extract_${version}.zip";
-    hash = "sha256-38CrbKSjizHNSkQ2IrcWcQE1YeUfVN0ZZsjCDhV0/CM=";
-    stripRoot = false;
-  };
 in
 {
   imports = [
@@ -356,91 +349,6 @@ in
     '';
   };
 
-  # Jellyfin keeps hardware acceleration in its own encoding.xml, which nixarr
-  # does not manage, so without this it is a checkbox somebody clicked once in a
-  # web UI and nothing records why. Patch the specific keys before jellyfin
-  # starts. Surgical rather than templating the whole file: every other encoding
-  # setting stays whatever jellyfin last wrote.
-  #
-  # GP104 decode list: vp9 is 8-bit only, no av1, mpeg4 is unreliable.
-  # HEVC encoding looks better than H.264 at transcode bitrates. UI changes to these don't survive a restart.
-  systemd.services.jellyfin-hwaccel = {
-    description = "Point jellyfin at NVENC";
-    wantedBy = [ "multi-user.target" ];
-    before = [ "jellyfin.service" ];
-    after = [ "storage.mount" ];
-    requires = [ "storage.mount" ];
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-    };
-    script = ''
-      set -euo pipefail
-      E=/storage/.state/nixarr/jellyfin/config/encoding.xml
-      # Jellyfin writes this on first run; nothing to patch before then.
-      [ -f "$E" ] || exit 0
-      X=${pkgs.xmlstarlet}/bin/xmlstarlet
-
-      "$X" ed -L \
-        -u "/EncodingOptions/HardwareAccelerationType"   -v nvenc \
-        -u "/EncodingOptions/EnableHardwareEncoding"     -v true \
-        -u "/EncodingOptions/EnableEnhancedNvdecDecoder" -v true \
-        -u "/EncodingOptions/EnableTonemapping"          -v true \
-        -u "/EncodingOptions/AllowHevcEncoding"          -v true \
-        -u "/EncodingOptions/EnableDecodingColorDepth10Vp9" -v false \
-        "$E"
-
-      "$X" ed -L -d "/EncodingOptions/HardwareDecodingCodecs/string" "$E"
-      for c in h264 hevc mpeg2video vc1 vp9; do
-        "$X" ed -L -s "/EncodingOptions/HardwareDecodingCodecs" \
-          -t elem -n string -v "$c" "$E"
-      done
-
-      chown jellyfin:media "$E"
-      chmod 600 "$E"
-    '';
-  };
-
-  # Pulling a subtitle out of a big remux means reading the whole file, minutes of
-  # a player waiting on a track the first time. This plugin does it when a library
-  # scan finds the file instead. Only installed if missing: jellyfin updates its own
-  # plugins, and needs the folder writable. The setting below has scans use it.
-  systemd.services.jellyfin-subtitle-extract = {
-    description = "Install jellyfin's Subtitle Extract plugin";
-    wantedBy = [ "jellyfin.service" ];
-    before = [ "jellyfin.service" ];
-    after = [ "storage.mount" ];
-    requires = [ "storage.mount" ];
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-    };
-    script = ''
-      set -euo pipefail
-      P=/storage/.state/nixarr/jellyfin/data/plugins
-      # Jellyfin makes this on first run.
-      [ -d "$P" ] || exit 0
-
-      if ! compgen -G "$P/Subtitle Extract_*" >/dev/null; then
-        D="$P/Subtitle Extract_${subtitleExtract.version}"
-        mkdir "$D"
-        cp ${subtitleExtract}/* "$D/"
-        chown -R jellyfin:media "$D"
-        chmod -R u=rwX,g=rwX,o=rX "$D"
-      fi
-
-      C="$P/configurations/Jellyfin.Plugin.SubtitleExtract.xml"
-      mkdir -p "$P/configurations"
-      [ -f "$C" ] || echo '<PluginConfiguration><ExtractionDuringLibraryScan>true</ExtractionDuringLibraryScan></PluginConfiguration>' > "$C"
-      ${pkgs.xmlstarlet}/bin/xmlstarlet ed -L \
-        -u "/PluginConfiguration/ExtractionDuringLibraryScan" -v true "$C"
-      chown jellyfin:media "$P/configurations" "$C"
-      chmod 600 "$C"
-    '';
-  };
-  # Plugins only load at startup.
-  systemd.services.jellyfin.restartTriggers = [ subtitleExtract ];
-
   # jellyfin's home is /var/empty, so CUDA can't cache tonemap_cuda's JIT (~5 s per transcode).
   systemd.services.jellyfin.environment.CUDA_CACHE_PATH =
     "/storage/.state/nixarr/jellyfin/cache/cuda";
@@ -742,41 +650,11 @@ in
     ];
   };
 
-  services.prowlarr.settings.auth.required = "DisabledForLocalAddresses";
-  services.sonarr.settings.auth.required = "DisabledForLocalAddresses";
-  services.radarr.settings.auth.required = "DisabledForLocalAddresses";
-
-  # nixarr's settings-sync runs as a oneshot wanted by prowlarr.service, so it
-  # fires while prowlarr is still coming up from the same activation. On
-  # 2026-09-11 it caught prowlarr mid-migration, got "database is locked" out of
-  # sqlite, and exited non-zero. switch-to-configuration reports a failed unit,
-  # the deploy reads that as a failed activation, and the whole generation rolls
-  # back -- which is how a tag sync for an indexer took botme, cap, jellyfin and
-  # docker down with it.
-  #
-  # Retrying covers the lock, which clears in seconds. The second half matters
-  # more than the first: if every retry fails the unit ends up failed on its own
-  # after activation has moved on, so the machine keeps the generation. A
-  # convenience sync for indexer settings should not be able to roll back the
-  # host, and Restart= is what buys that, not just the retries.
-  systemd.services.prowlarr-sync-config = {
-    serviceConfig = {
-      Restart = "on-failure";
-      RestartSec = "15s";
-    };
-    unitConfig = {
-      StartLimitIntervalSec = "10m";
-      StartLimitBurst = 10;
-    };
-  };
-
   # Media/torrent directory structure (hardlinks require same filesystem)
   systemd.tmpfiles.rules = [
     # spindle microVM image (spindle resolves <name>/spec.json under imageDir)
     "d /var/lib/spindle/images 0755 root root -"
     "L+ /var/lib/spindle/images/nixos - - - - ${tangledPkgs.spindle-nixos-image}"
-    "d /storage/media/movies 2775 root media -"
-    "d /storage/media/tv 2775 root media -"
     "d /storage/torrents 2775 root media -"
     "d /storage/torrents/.incomplete 2775 root media -"
     "d /storage/.trash 2775 root media -"

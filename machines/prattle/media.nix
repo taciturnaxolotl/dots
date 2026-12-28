@@ -25,27 +25,9 @@
     };
 
     seerr.enable = true;
-
-    sonarr = {
-      enable = true;
-      settings-sync.transmission.enable = true;
-    };
-
-    radarr = {
-      enable = true;
-      settings-sync.transmission.enable = true;
-    };
-
-    prowlarr = {
-      enable = true;
-      settings-sync = {
-        enable-nixarr-apps = true;
-        sonarr.enable = true;
-        radarr.enable = true;
-      };
-    };
-
-    # Its settings-sync posts JSON, which bazarr answers OK and ignores; media-settings.nix connects it.
+    sonarr.enable = true;
+    radarr.enable = true;
+    prowlarr.enable = true;
     bazarr.enable = true;
 
     transmission = {
@@ -66,30 +48,9 @@
     };
   };
 
-  # ── Recyclarr (TRaSH Guides sync) ─────────────────────────────────────
-  services.recyclarr = {
-    enable = true;
-    configuration = {
-      radarr.movies = {
-        base_url = "http://localhost:7878";
-        api_key._secret = "/storage/.state/nixarr/secrets/radarr.api-key";
-        delete_old_custom_formats = true;
-        quality_definition.type = "movie";
-        quality_profiles = [
-          { trash_id = "d1d67249d3890e49bc12e275d989a7e9"; } # HD Bluray + WEB
-        ];
-      };
-      sonarr.tv = {
-        base_url = "http://localhost:8989";
-        api_key._secret = "/storage/.state/nixarr/secrets/sonarr.api-key";
-        delete_old_custom_formats = true;
-        quality_definition.type = "series";
-        quality_profiles = [
-          { trash_id = "72dae194fc92bf828f32cde7744e51a1"; } # WEB-1080p
-        ];
-      };
-    };
-  };
+  services.prowlarr.settings.auth.required = "DisabledForLocalAddresses";
+  services.radarr.settings.auth.required = "DisabledForLocalAddresses";
+  services.sonarr.settings.auth.required = "DisabledForLocalAddresses";
 
   systemd.services.transmission.serviceConfig = {
     # Radarr/Sonarr need to read downloaded files
@@ -164,9 +125,6 @@
     ];
   };
 
-  # ── FlareSolverr (Cloudflare bypass for Prowlarr indexers) ───────────
-  services.flaresolverr = {
-    enable = true;
-    port = 8191;
-  };
+  # Cloudflare bypass for Prowlarr's indexers
+  services.flaresolverr.enable = true;
 }

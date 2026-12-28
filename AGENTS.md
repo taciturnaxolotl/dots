@@ -130,13 +130,18 @@ Services that don't fit the factory pattern (herald, bore/frps, tangled knot/spi
 
 ## Media App Settings
 
-`atelier.media` (`modules/nixos/services/media.nix` and `media.py`) declares what Sonarr, Radarr, Prowlarr, Bazarr, Seerr and Jellyfin keep in their own databases; prattle's values are in `machines/prattle/media-settings.nix`. A timer applies them two minutes after a deploy and daily, never during activation. nixarr still runs the apps and Recyclarr still owns quality profiles.
+`atelier.media` (`modules/nixos/services/media/`) declares what Sonarr, Radarr, Prowlarr, Bazarr, Seerr and Jellyfin keep in their own databases, and Recyclarr's profiles; prattle's values are in `machines/prattle/media-settings.nix`. A timer applies them two minutes after a deploy and daily, never during activation. nixarr only runs the apps: its own `settings-sync` is off.
 
 ```bash
 media-settings diff    # on prattle: what would change
-media-settings apply   # apply now
+media-settings apply   # apply now; starts an app that was stopped
 nix build .#checks.x86_64-linux.media -L   # VM test against the real apps; needs KVM, so run it on prattle
+nix flake update trash-guides   # new names for `movies.quality` and `shows.quality`
 ```
+
+## Dashboard
+
+`atelier.dashboard` (`modules/nixos/services/dashboard/`) is the page at http://prattle. A service adds its own tile beside where it is enabled: `atelier.dashboard.apps.<name>.port`.
 
 ## Secrets Management
 

@@ -1,5 +1,5 @@
-# Applies atelier.media to freshly installed apps, twice, then takes something away. No network, so only indexers
-# built in to Prowlarr. Seerr needs an account made in its setup, and is left out.
+# Applies atelier.media to freshly installed apps, then checks that it notices what changes afterwards. No network,
+# so only indexers built in to Prowlarr, and no Recyclarr. Seerr needs an account made in its setup, and is left out.
 { lib, ... }:
 let
   key = "0123456789abcdef0123456789abcdef";
@@ -18,13 +18,16 @@ in
   nodes.machine =
     { pkgs, ... }:
     {
-      imports = [ ../modules/nixos/services/media.nix ];
+      imports = [
+        ../modules/nixos/services/dashboard
+        ../modules/nixos/services/media
+      ];
       virtualisation = {
         memorySize = 6144;
         cores = 4;
         diskSize = 8192;
       };
-      environment.systemPackages = [ pkgs.jq ];
+      environment.systemPackages = [ pkgs.sqlite ];
       environment.etc.key.text = key;
       systemd.tmpfiles.rules = [
         "d /media 0777 root root -"
@@ -41,43 +44,13 @@ in
         jellyfin.enable = true;
       };
 
-      # Prowlarr won't save a proxy it can't reach.
-      systemd.services.fake-flaresolverr = {
-        wantedBy = [ "multi-user.target" ];
-        serviceConfig.ExecStart =
-          pkgs.writers.writePython3 "fake-flaresolverr" { flakeIgnore = [ "E501" ]; }
-            ''
-              import http.server
-              import json
-
-
-              class Handler(http.server.BaseHTTPRequestHandler):
-                  def do_POST(self):
-                      self.rfile.read(int(self.headers["Content-Length"] or 0))
-                      solution = {"url": "http://localhost", "status": 200, "headers": {}, "response": "", "cookies": [], "userAgent": "test"}
-                      body = json.dumps({"status": "ok", "message": "", "startTimestamp": 0, "endTimestamp": 0, "version": "3.0.0", "solution": solution}).encode()
-                      self.send_response(200)
-                      self.send_header("Content-Type", "application/json")
-                      self.send_header("Content-Length", str(len(body)))
-                      self.end_headers()
-                      self.wfile.write(body)
-
-                  do_GET = do_POST
-
-
-              http.server.HTTPServer(("127.0.0.1", 8191), Handler).serve_forever()
-            '';
-      };
-
       # Only when asked, so the test decides when.
       systemd.timers.media-settings.enable = false;
 
       atelier.media = {
         enable = true;
-        recycleBin = {
-          path = "/media/bin";
-          days = 3;
-        };
+        recycleBin = "/media/bin";
+        transmissionPort = 9091;
         movies.path = "/media/movies";
         shows.path = "/media/shows";
         flaresolverrUrl = "http://localhost:8191/";
@@ -96,13 +69,11 @@ in
         jellyfin = {
           apiKeyFile = "/run/jellyfin.key";
           scanEvery = 6;
+          encoding.EnableTonemapping = true;
         };
       };
 
-      specialisation.fewer.configuration.atelier.media = {
-        prune = true;
-        indexers = lib.mkForce { Knaben.cloudflare = true; };
-      };
+      specialisation.typo.configuration.atelier.media.sonarr.settings.naming.renameEpisode = true;
     };
 
   testScript = ''
@@ -113,12 +84,17 @@ in
     CLIENT = 'MediaBrowser Client="test", Device="test", DeviceId="test", Version="1"'
 
 
+    def put(port, path, body):
+        machine.succeed(f"cat > /tmp/body.json <<'EOF'\n{json.dumps(body)}\nEOF")
+        machine.succeed(f"curl -sf {H} -X PUT -H 'Content-Type: application/json' -d @/tmp/body.json 'http://localhost:{port}/api/{path}'")
+
+
     def get(port, path):
         return json.loads(machine.succeed(f"curl -sf {H} http://localhost:{port}/api/{path}"))
 
 
     machine.start()
-    for port in (8989, 7878, 9696, 6767, 8096, 8191):
+    for port in (8989, 7878, 9696, 6767, 8096):
         machine.wait_for_open_port(port, timeout=300)
 
     with subtest("keys"):
@@ -135,22 +111,24 @@ in
         machine.succeed(f"printf %s {token} > /run/jellyfin.key")
 
     with subtest("a diff changes nothing"):
-        out = machine.succeed("media-settings diff")
+        out = machine.succeed("media-settings diff 2>&1")
         print(out)
         assert "would add indexer Knaben" in out
         assert get(9696, "v1/indexer") == []
 
     with subtest("apply"):
-        print(machine.succeed("media-settings apply"))
+        print(machine.succeed("media-settings apply 2>&1"))
         for port, folder in ((8989, "/media/shows"), (7878, "/media/movies")):
             assert get(port, "v3/config/mediamanagement")["recycleBin"] == "/media/bin"
-            assert get(port, "v3/config/mediamanagement")["recycleBinCleanupDays"] == 3
+            assert get(port, "v3/config/mediamanagement")["recycleBinCleanupDays"] == 7
             assert [f["path"].rstrip("/") for f in get(port, "v3/rootfolder")] == [folder]
-            assert [n["name"] for n in get(port, "v3/notification")] == ["Emby / Jellyfin"]
+            assert sorted(n["name"] for n in get(port, "v3/notification")) == ["Emby / Jellyfin"]
+            assert [(c["name"], c["enable"]) for c in get(port, "v3/downloadclient")] == [("Transmission", True)]
         assert get(8989, "v3/config/naming")["renameEpisodes"]
         indexers = {i["definitionName"]: i for i in get(9696, "v1/indexer")}
         assert set(indexers) == {"Knaben", "TorrentsCSV"}, indexers.keys()
         assert indexers["TorrentsCSV"]["priority"] == 40
+        assert {a["name"] for a in get(9696, "v1/applications")} == {"Radarr", "Sonarr"}
         proxy = get(9696, "v1/indexerProxy")[0]
         assert indexers["Knaben"]["tags"] == proxy["tags"] != []
         bazarr = json.loads(machine.succeed("curl -sf -H \"X-API-KEY: $(cat /run/bazarr.key)\" http://localhost:6767/api/system/settings"))["general"]
@@ -159,25 +137,43 @@ in
         assert {x["Name"]: x["Locations"] for x in libraries} == {"Movies": ["/media/movies"], "Shows": ["/media/shows"]}, libraries
 
     with subtest("a second run has nothing to do"):
-        out = machine.succeed("media-settings diff")
+        out = machine.succeed("media-settings diff 2>&1")
         print(out)
         assert "nothing to change" in out
 
-    with subtest("pruning takes only what was declared"):
-        made = get(9696, "v1/indexer/schema")
-        extra = next(s for s in made if s["definitionName"] not in ("Knaben", "TorrentsCSV") and s["privacy"] == "public")
-        extra.update(name="By hand", enable=False, appProfileId=1)
-        machine.succeed(f"cat > /tmp/extra.json <<'EOF'\n{json.dumps(extra)}\nEOF")
-        machine.succeed(f"curl -sf {H} -H 'Content-Type: application/json' -d @/tmp/extra.json 'http://localhost:9696/api/v1/indexer?forceSave=true'")
-        print(machine.succeed("/run/current-system/specialisation/fewer/sw/bin/media-settings diff"))
-        machine.succeed("/run/current-system/specialisation/fewer/bin/switch-to-configuration test")
-        print(machine.succeed("media-settings apply"))
-        assert {i["name"] for i in get(9696, "v1/indexer")} == {"Knaben", "By hand"}
+    with subtest("edits made in an app are put back"):
+        told = get(8989, "v3/notification")[0]
+        assert told["onDownload"] and not told["onGrab"]
+        put(8989, f"v3/notification/{told['id']}?forceSave=true", {**told, "onGrab": True, "onDownload": False})
+        csv = next(i for i in get(9696, "v1/indexer") if i["definitionName"] == "TorrentsCSV")
+        put(9696, f"v1/indexer/{csv['id']}?forceSave=true", {**csv, "priority": 1, "tags": proxy["tags"]})
+        out = machine.succeed("media-settings apply 2>&1")
+        print(out)
+        assert "onDownload False -> True" in out and "priority 1 -> 40" in out
+        told = get(8989, "v3/notification")[0]
+        assert told["onDownload"] and not told["onGrab"]
+        assert next(i for i in get(9696, "v1/indexer") if i["definitionName"] == "TorrentsCSV")["tags"] == []
+
+    with subtest("a changed secret is applied, though the app won't show the old one"):
+        auth = f"-H 'Authorization: MediaBrowser Token=\"{token}\"'"
+        machine.succeed(f"curl -sf -X POST {auth} '{J}/Auth/Keys?app=second'")
+        second = json.loads(machine.succeed(f"curl -sf {auth} {J}/Auth/Keys"))["Items"][0]["AccessToken"]
+        machine.succeed(f"printf %s {second} > /run/jellyfin.key")
+        assert second not in machine.succeed("media-settings apply 2>&1")
+        saved = machine.succeed("sqlite3 $(find /var/lib/sonarr -name sonarr.db | head -1) 'select Settings from Notifications'")
+        assert second in saved, saved
+
+    with subtest("a setting the app doesn't know is said to be one"):
+        machine.succeed("/run/current-system/specialisation/typo/bin/switch-to-configuration test")
+        status, out = machine.execute("media-settings apply 2>&1")
+        print(out)
+        assert status != 0 and "didn't take renameEpisode" in out
+        machine.succeed("/run/booted-system/bin/switch-to-configuration test")
 
     with subtest("one app being down leaves the rest"):
         machine.succeed("systemctl stop radarr")
         status, out = machine.execute("media-settings diff 2>&1")
         print(out)
-        assert status != 0 and "radarr: FAILED" in out and "prowlarr: FAILED" not in out
+        assert status != 0 and "radarr: FAILED" in out and "prowlarr: FAILED" not in out and "sonarr: FAILED" not in out
   '';
 }

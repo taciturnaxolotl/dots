@@ -21,6 +21,9 @@ in
 
   # spicetify-nix's extension and theme sets, for programs.spicetify.
   spicePkgs = inputs.spicetify-nix.legacyPackages.${prev.stdenv.hostPlatform.system};
+
+  # Source only, for the quality profiles atelier.media offers.
+  inherit (inputs) trash-guides;
 }
 // lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
   bore-auth = prev.callPackage ../packages/bore-auth.nix { };
