@@ -135,6 +135,11 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    atelier.dashboard.apps.photoprism = {
+      name = "PhotoPrism";
+      inherit (cfg) port;
+    };
+
     users.groups.photoprism.gid = cfg.uid;
     users.users.photoprism = {
       uid = cfg.uid;

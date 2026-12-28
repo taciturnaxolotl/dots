@@ -162,6 +162,12 @@ in
         ];
     };
 
+    atelier.dashboard.apps.arm = {
+      name = "ARM";
+      inherit (cfg) port;
+      icon = ./dashboard/icons/arm.png;
+    };
+
     systemd.services.docker-arm = {
       after = [ "docker.service" ];
       requires = [ "docker.service" ];

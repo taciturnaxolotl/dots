@@ -886,6 +886,18 @@ in
 
   services.garage.environmentFile = config.age.secrets.garage-env.path;
 
+  # Its admin API is loopback-only and its S3 API answers 403 to anything unsigned, so neither is a health check.
+  # terebithia puts this one path on s3.dunkirk.sh for the status worker.
+  services.caddy = {
+    enable = true;
+    virtualHosts.":80".extraConfig = ''
+      handle /_health {
+        rewrite * /health
+        reverse_proxy localhost:3903
+      }
+    '';
+  };
+
   # Bootstrap garage: generate RPC secret, assign layout, create default key/bucket
   systemd.services.garage-bootstrap = {
     description = "Bootstrap Garage cluster (one-time setup)";

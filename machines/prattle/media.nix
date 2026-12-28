@@ -151,49 +151,17 @@
     '';
   };
 
-  # ── Media dashboard + reverse proxy ───────────────────────────────────
-  services.caddy = {
+  # ── Dashboard ─────────────────────────────────────────────────────────
+  atelier.dashboard = {
     enable = true;
-    virtualHosts.":80" = {
-      extraConfig = ''
-        root * ${./media-dashboard}
-        file_server
-
-        handle /jellyfin/* {
-          reverse_proxy localhost:8096
-        }
-        handle /seerr/* {
-          reverse_proxy localhost:5055
-        }
-        handle /sonarr/* {
-          reverse_proxy localhost:8989
-        }
-        handle /radarr/* {
-          reverse_proxy localhost:7878
-        }
-        handle /prowlarr/* {
-          reverse_proxy localhost:9696
-        }
-        handle /bazarr/* {
-          reverse_proxy localhost:6767
-        }
-        handle /transmission/* {
-          reverse_proxy localhost:9091
-        }
-        handle /garage/* {
-          reverse_proxy localhost:3902
-        }
-
-        # Garage's admin API is loopback-only, and its S3 API rejects anything
-        # unsigned (403), so neither is a health check. Expose just the admin
-        # /health here; terebithia puts it on s3.dunkirk.sh/_health for the
-        # status worker, which only speaks public HTTPS.
-        handle /_health {
-          rewrite * /health
-          reverse_proxy localhost:3903
-        }
-      '';
-    };
+    # Silveny, from the books whose candy the host is named for.
+    favicon = ./silveny.svg;
+    order = [
+      "jellyfin"
+      "seerr"
+      "sonarr"
+      "radarr"
+    ];
   };
 
   # ── FlareSolverr (Cloudflare bypass for Prowlarr indexers) ───────────

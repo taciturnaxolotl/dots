@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>@host@</title>
+  <meta name="description" content="Apps on @host@">
+  <meta property="og:title" content="@host@">
+  <meta property="og:description" content="Apps on @host@">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0a14" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --surface: #ffffff;
+      --text: #1d1d1f;
+      --subtext: #6e6e73;
+      --accent: #7c6a9c;
+      --border: #d2d2d7;
+      --shadow: rgba(0, 0, 0, 0.04);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0a14;
+        --surface: #171623;
+        --text: #f5f5f7;
+        --subtext: #86868b;
+        --accent: #9a86bd;
+        --border: #2e2c40;
+        --shadow: rgba(0, 0, 0, 0.2);
+      }
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .container {
+      max-width: 720px;
+      width: 100%;
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 2rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    a {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      padding: 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      text-decoration: none;
+      color: var(--text);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      box-shadow: 0 2px 8px var(--shadow);
+      aspect-ratio: 1;
+    }
+
+    a:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 24px var(--shadow);
+      border-color: var(--accent);
+    }
+
+    a:hover img {
+      transform: scale(1.06);
+    }
+
+    a:active {
+      transform: scale(0.98);
+    }
+
+    a:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+      }
+    }
+
+    a img {
+      width: 42%;
+      aspect-ratio: 1;
+      object-fit: contain;
+      transition: transform 0.2s ease;
+    }
+
+    .name {
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    /* Said only when something is wrong. */
+    a.down {
+      position: relative;
+      box-shadow: none;
+      border-style: dashed;
+    }
+
+    a.down img {
+      filter: grayscale(1);
+      opacity: 0.35;
+    }
+
+    a.down .name {
+      color: var(--subtext);
+    }
+
+    a.down::after {
+      content: "not responding";
+      position: absolute;
+      bottom: 0.75rem;
+      font-size: 0.7rem;
+      color: var(--subtext);
+    }
+
+    @media (max-width: 600px) {
+      .grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      h1 {
+        font-size: 1.5rem;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>@host@</h1>
+    <div class="grid">
+@tiles@    </div>
+  </div>
+  <script>
+    const tiles = [...document.querySelectorAll("a")];
+
+    // An answer that can't be read is still an answer; only silence is a rejection. Asked twice, so a hiccup doesn't show.
+    const answers = url => fetch(url, { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(5000) }).then(() => true, () => false);
+
+    async function check() {
+      const up = await Promise.all(tiles.map(async tile => await answers(tile.href) || await answers(tile.href)));
+      // All of them silent is this device's connection, not eight broken apps.
+      tiles.forEach((tile, i) => tile.classList.toggle("down", !up[i] && up.includes(true)));
+    }
+
+    check();
+    setInterval(() => document.hidden || check(), 30000);
+    document.addEventListener("visibilitychange", () => document.hidden || check());
+  </script>
+</body>
+
+</html>
