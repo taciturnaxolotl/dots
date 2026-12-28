@@ -1,0 +1,60 @@
+diff --git a/src/border.c b/src/border.c
+index 1d59ebc..f6150d1 100644
+--- a/src/border.c
++++ b/src/border.c
+@@ -174,8 +174,18 @@ void border_create_window(struct border* border, CGRect frame, bool unmanaged, b
+   pthread_mutex_unlock(&border->mutex);
+ }
+ 
++static bool border_suppressed(struct border* border) {
++  return g_mission_control_active
++         || (!border->is_proxy
++             && window_app_hidden(border->cid, border->target_wid));
++}
++
+ void border_update_internal(struct border* border, struct settings* settings) {
+-  if (border->external_proxy_wid || g_mission_control_active) return;
++  if (border->external_proxy_wid) return;
++  if (border_suppressed(border)) {
++    border_hide(border);
++    return;
++  }
+ 
+   int cid = border->cid;
+   CGRect frame;
+@@ -382,7 +392,7 @@ void border_hide(struct border* border) {
+ void border_unhide(struct border* border) {
+   pthread_mutex_lock(&border->mutex);
+   if (border->too_small
+-      || g_mission_control_active
++      || border_suppressed(border)
+       || border->external_proxy_wid
+       || (!border->sticky && !is_space_visible(border->cid, border->sid))) {
+     pthread_mutex_unlock(&border->mutex);
+diff --git a/src/misc/window.h b/src/misc/window.h
+index 6203f3d..689d6c0 100644
+--- a/src/misc/window.h
++++ b/src/misc/window.h
+@@ -46,6 +46,22 @@ static inline uint64_t window_tags(int cid, uint32_t wid) {
+   return tags;
+ }
+ 
++// A hidden app's windows can still report as ordered in on macOS 27.
++#pragma clang diagnostic push
++#pragma clang diagnostic ignored "-Wdeprecated-declarations"
++static inline bool window_app_hidden(int cid, uint32_t wid) {
++  int wid_cid = 0;
++  pid_t pid = 0;
++  ProcessSerialNumber psn;
++  if (SLSGetWindowOwner(cid, wid, &wid_cid) != kCGErrorSuccess
++      || SLSConnectionGetPID(wid_cid, &pid) != kCGErrorSuccess
++      || GetProcessForPID(pid, &psn) != noErr) {
++    return false;
++  }
++  return !IsProcessVisible(&psn);
++}
++#pragma clang diagnostic pop
++
+ static inline uint32_t get_front_window(int cid) {
+   uint32_t wid = 0;
+   uint64_t active_sid = get_active_space_id(cid);

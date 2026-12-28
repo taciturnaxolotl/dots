@@ -116,6 +116,20 @@ in
     inherit (final.unstable) yabai;
   };
 
+  # macOS 27 leaves borders behind in Mission Control and around hidden apps.
+  jankyborders = prev.jankyborders.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [
+      # Drop once https://github.com/FelixKratz/JankyBorders/pull/210 is released.
+      (final.fetchpatch {
+        url = "https://github.com/FelixKratz/JankyBorders/commit/0017b53b9ec8eed21dc33bdbb9d2bbe383574a54.patch";
+        includes = [ "src/*" ];
+        hash = "sha256-MhzC2gAebHjUGJK7F3IEbo1rDa8M2CzgIXlw0QrowxM=";
+      })
+      # Ours, on top of that one. Drop once upstream skips hidden apps.
+      ../patches/jankyborders-macos27-hidden-apps.patch
+    ];
+  });
+
   jj-musubi = prev.callPackage ../packages/jj-musubi.nix { };
 
   # jj-musubi links jj-lib 0.48.0, so the jj CLI on the same repos has to
