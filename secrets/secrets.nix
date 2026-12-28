@@ -141,4 +141,7 @@ in
   "media/jellyfin.age".publicKeys = [
     kierank
   ];
+  "media/opensubtitles.age".publicKeys = [
+    kierank
+  ];
 }

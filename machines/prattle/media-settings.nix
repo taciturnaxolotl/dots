@@ -8,6 +8,7 @@ in
   age.secrets = {
     "media/darkpeers".file = ../../secrets/media/darkpeers.age;
     "media/jellyfin".file = ../../secrets/media/jellyfin.age;
+    "media/opensubtitles".file = ../../secrets/media/opensubtitles.age;
   };
 
   atelier.media = {
@@ -42,14 +43,20 @@ in
     };
 
     subtitles = {
-      # The ones that need no account.
       providers = [
+        "opensubtitlescom"
+        # These need no account.
         "gestdown"
         "tvsubtitles"
         "yifysubtitles"
       ];
       # After the backups.
       extractAt = "04:30";
+    };
+
+    bazarr.settings.opensubtitlescom = {
+      username = "mutate-suffix-tux";
+      password._secret = secrets."media/opensubtitles".path;
     };
 
     jellyfin = {
