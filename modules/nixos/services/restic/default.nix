@@ -245,8 +245,13 @@ in
         # repository is only repacked once.
         systemd.services.restic-prune = {
           description = "Weekly restic forget/prune for all services";
+          # A deploy would otherwise restart a running prune and wait for it.
+          restartIfChanged = false;
+          environment.RESTIC_CACHE_DIR = "/var/cache/restic-prune";
           serviceConfig = {
             Type = "oneshot";
+            CacheDirectory = "restic-prune";
+            CacheDirectoryMode = "0700";
             EnvironmentFile = config.age.secrets."restic/env".path;
             # A prune that hangs holds the repo's exclusive lock and blocks every
             # backup until someone notices. Bound it; restic releases its lock on
