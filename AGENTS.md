@@ -175,7 +175,7 @@ Shared modules only see `pkgs`, `lib`, `config` and options, so they stay portab
 `overlays/default.nix` is the one overlay for every platform. `overlaysModule` in `flake.nix` applies it (with NUR) to every configuration, Darwin included. It:
 - Adds `pkgs.unstable` (nixpkgs-unstable) — access unstable packages via `pkgs.unstable.<name>`
 - Adds `pkgs.zmx-binary`, `pkgs.drift-diff`, `pkgs.terminal-wakatime`, `pkgs.wakatime-ls`, `pkgs.spicePkgs` everywhere
-- Linux-only: `pkgs.bore-auth`, `pkgs.pear`, `pkgs.herald`, `pkgs.potluck`, `pkgs.lard`, `pkgs.tangle-of-trust`, and the patched nix
+- Linux-only: `pkgs.bore-auth`, `pkgs.pear`, `pkgs.herald`, `pkgs.potluck`, `pkgs.lard` and `pkgs.tangle-of-trust`
 - Darwin-only: disables the `direnv` test suite and swaps in the patched `yabai`
 
 ## Formatting
@@ -202,7 +202,7 @@ Global theme is **Catppuccin Macchiato** with green accent. The `atelier.theming
 
 ## Nix Version Note
 
-The Darwin machines run **Lix** (`nix.package = pkgs.lixPackageSets.latest.lix`, set in `modules/darwin/defaults.nix`) — except beef, which sets `nix.enable = false` and runs Determinate Nix. The NixOS servers run upstream CppNix, patched for NixOS/nix#12871 by the overlay in `flake.nix`.
+The Darwin machines run **Lix** (`nix.package = pkgs.lixPackageSets.latest.lix`, set in `modules/darwin/defaults.nix`) — except beef, which sets `nix.enable = false` and runs Determinate Nix. The NixOS servers run upstream CppNix.
 
 ## Gotchas
 

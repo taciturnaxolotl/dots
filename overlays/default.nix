@@ -55,20 +55,6 @@ in
         knot-receive = _: { patches = [ ../patches/knot-post-receive-hook.patch ]; };
       };
   };
-
-  # nix 2.34 aborts the daemon whenever a substituter is unreachable. A failing
-  # narinfo worker sets the thread pool's quit flag, the next worker logs its own
-  # error through TunnelLogger, and that write throws Interrupted from inside a
-  # catch block, unwinding out of the worker thread. The client just sees "Nix
-  # daemon disconnected unexpectedly". NixOS/nix#3768 (open since 2020) and
-  # NixOS/nix#12871. Drop this once upstream lands a fix.
-  nixVersions = prev.nixVersions.extend (
-    _finalNix: prevNix: {
-      nixComponents_2_34 = prevNix.nixComponents_2_34.appendPatches [
-        ../patches/nix-2.34-daemon-no-interrupt-on-client-write.patch
-      ];
-    }
-  );
 }
 // lib.optionalAttrs prev.stdenv.hostPlatform.isDarwin {
   # direnv fish tests are killed (SIGKILL) in the Nix sandbox on Darwin since
