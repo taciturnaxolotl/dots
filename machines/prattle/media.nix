@@ -4,11 +4,6 @@
   pkgs,
   ...
 }:
-let
-  vpnNamespace = config.vpnNamespaces.wg;
-  transmissionRpc = "http://${vpnNamespace.namespaceAddress}:${toString config.nixarr.transmission.uiPort}/transmission/rpc";
-  protonGateway = "10.2.0.1";
-in
 {
   # ── Nixarr ───────────────────────────────────────────────────────────
   nixarr = {
@@ -19,6 +14,9 @@ in
     vpn = {
       enable = true;
       wgConf = config.age.secrets.protonvpn-wg.path;
+      # The default also sends 10.0.0.0/8 to the host, and Proton's gateway is 10.2.0.1.
+      exposeOnLAN = false;
+      accessibleFrom = [ "192.168.0.0/16" ];
     };
 
     jellyfin = {
@@ -54,10 +52,6 @@ in
       enable = true;
       vpn.enable = true;
       peerPort = 51413;
-      extraAllowedIps = [
-        "192.168.15.0/24"
-        "100.64.0.0/10"
-      ];
       extraSettings = {
         download-dir = "/storage/torrents";
         incomplete-dir = "/storage/torrents/.incomplete";
@@ -105,64 +99,52 @@ in
   };
 
   # ── ProtonVPN port forwarding ─────────────────────────────────────────
-  # A failed lease means the tunnel is dead; a new source port revives it when
-  # something upstream has blackholed the old WireGuard flow.
+  # Proton picks the port and forwards only that one, so its gateway is the real filter.
+  systemd.services.wg.serviceConfig.ExecStartPost =
+    map
+      (
+        proto:
+        "${pkgs.iproute2}/bin/ip netns exec wg ${pkgs.iptables}/bin/iptables -A INPUT -i wg0 -p ${proto} --dport 1024:65535 -j ACCEPT"
+      )
+      [
+        "tcp"
+        "udp"
+      ];
+
+  # A lease lasts a minute. Failing to get one usually means something upstream has blackholed the WireGuard flow,
+  # which a new source port gets around; on a tunnel that still works, the move does no harm.
   systemd.services.protonvpn-port-forward = {
     description = "Lease a ProtonVPN port for Transmission and keep the tunnel alive";
     bindsTo = [ "transmission.service" ];
     after = [ "transmission.service" ];
     wantedBy = [ "transmission.service" ];
-    path = with pkgs; [
-      curl
-      gawk
-      gnugrep
-      iproute2
-      iptables
-      libnatpmp
-      wireguard-tools
+    path = [
+      pkgs.gnused
+      pkgs.libnatpmp
+      pkgs.wireguard-tools
+      config.services.transmission.package
     ];
     serviceConfig = {
       Restart = "always";
       RestartSec = 10;
       NetworkNamespacePath = "/run/netns/wg";
-      CapabilityBoundingSet = [
-        "CAP_NET_ADMIN"
-        "CAP_NET_RAW"
-      ];
+      CapabilityBoundingSet = "CAP_NET_ADMIN";
     };
     script = ''
-      # 10.0.0.0/8 routes back to the host in this namespace, so pin the gateway to wg0
-      ip route replace ${protonGateway}/32 dev wg0
-
-      # Proton only forwards the port it leased us, so its gateway is the real filter
-      for proto in tcp udp; do
-        rule="INPUT -i wg0 -p $proto --dport 1024:65535 -j ACCEPT"
-        iptables -C $rule 2>/dev/null || iptables -A $rule
-      done
-
       lease() {
-        natpmpc -g ${protonGateway} -a 1 0 "$1" 60 2>/dev/null \
-          | awk '/Mapped public port/ { port = $4 } END { print port; exit !port }'
+        port=$(natpmpc -g 10.2.0.1 -a 1 0 "$1" 60 2>/dev/null | sed -n 's/^Mapped public port \([0-9]*\) .*/\1/p')
+        [ -n "$port" ]
       }
 
-      announce() {
-        session=$(curl -s -m 10 ${transmissionRpc} | grep -o 'X-Transmission-Session-Id: [^<]*')
-        curl -s -m 10 ${transmissionRpc} -H "$session" \
-          --data "{\"method\":\"session-set\",\"arguments\":{\"peer-port\":$1}}" \
-          | grep -q '"result":"success"'
-      }
-
-      current=
+      given=
       while true; do
-        if lease udp >/dev/null && port=$(lease tcp); then
-          if [ "$port" != "$current" ] && announce "$port"; then
-            current=$port
-            echo "transmission now listening on forwarded port $port"
-          fi
-        else
-          source_port=$((RANDOM % 20000 + 40000))
-          echo "tunnel is quiet, moving to source port $source_port"
-          wg set wg0 listen-port "$source_port"
+        if ! lease udp || ! lease tcp; then
+          echo "no lease, moving to a new source port"
+          wg set wg0 listen-port 0
+        elif [ "$port" != "$given" ] &&
+          transmission-remote ${config.vpnNamespaces.wg.namespaceAddress}:${toString config.nixarr.transmission.uiPort} --port "$port"; then
+          given=$port
+          echo "transmission has forwarded port $port"
         fi
         sleep 45
       done
