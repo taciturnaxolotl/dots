@@ -73,7 +73,7 @@ lib/
   services.nix         — utilities for extracting service metadata
   services-manifest.nix — generates the JSON manifest consumed by the docs/infra dashboard
 secrets/
-  secrets.nix          — agenix public key declarations
+  agenix-rules.nix     — agenix public key declarations
   *.age                — encrypted secrets
 packages/              — custom derivations (bore-auth, docs, zmx, ghrpc)
   ghrpc/               — Go source for the repo-creation CLI (cobra + fang + huh).
@@ -120,8 +120,8 @@ Services that don't fit the factory pattern (herald, bore/frps, tangled knot/spi
 ## Adding a New Service
 
 1. Create `modules/nixos/services/<name>.nix` — either use `mkService` or write a custom module.
-2. Register the secret in `secrets/secrets.nix` (add the `.age` entry with `kierank` pubkey).
-3. Create the encrypted secret: `cd secrets && agenix -e <name>.age` (agenix resolves `secrets.nix` from the working directory).
+2. Register the secret in `secrets/agenix-rules.nix` (add the `.age` entry with `kierank` pubkey).
+3. Create the encrypted secret: `cd secrets && agenix -e <name>.age` (agenix resolves `agenix-rules.nix` from the working directory).
 4. In the target machine's `default.nix`, add:
    - `age.secrets.<name> = { file = ../../secrets/<name>.age; owner = "<name>"; };`
    - `atelier.services.<name>.enable = true;` and remaining options
@@ -147,7 +147,7 @@ nix flake update trash-guides   # new names for `movies.quality` and `shows.qual
 
 - **Tool**: agenix, run from inside `secrets/`: `cd secrets && agenix -e <name>.age`
 - **Identity**: `/Users/kierank/.ssh/id_rsa` (Darwin) or `/home/kierank/.ssh/id_rsa` + `/etc/ssh/id_rsa` (NixOS)
-- **All secrets** encrypted to the single `kierank` RSA key in `secrets/secrets.nix`
+- **All secrets** encrypted to the single `kierank` RSA key in `secrets/agenix-rules.nix`
 - Secret files are referenced as `config.age.secrets.<name>.path` — this is a runtime path, not a store path; only available after activation
 
 ## Module Import Patterns

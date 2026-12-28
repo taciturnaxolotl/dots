@@ -54,7 +54,7 @@ Set `install_command` for anything that is not bun, e.g. `env UV_PYTHON_DOWNLOAD
 ## Adding a new service
 
 1. Create a module in `modules/nixos/services/` using [mkService](./mkservice.md) or a custom module
-2. Register secrets in `secrets/secrets.nix` and encrypt with agenix
+2. Register secrets in `secrets/agenix-rules.nix` and encrypt with agenix
 3. Enable in the target machine's `default.nix`
 4. Add a deploy workflow to the app repo (if it has one)
 

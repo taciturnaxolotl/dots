@@ -47,7 +47,7 @@ atelier.services.<service-name> = {
 
 Secrets are managed using [agenix](https://github.com/ryantm/agenix):
 
-1. Add secret to `secrets/secrets.nix`:
+1. Add secret to `secrets/agenix-rules.nix`:
    ```nix
    "service-name.age".publicKeys = [ kierank ];
    ```
@@ -202,7 +202,7 @@ jobs:
 2. Update service name, user, and group
 3. Adjust environment variables as needed
 4. Add database initialization if required
-5. Configure secrets in `secrets/secrets.nix`
+5. Configure secrets in `secrets/agenix-rules.nix`
 6. Import in machine config
 7. Create GitHub Actions workflow (if needed)
 

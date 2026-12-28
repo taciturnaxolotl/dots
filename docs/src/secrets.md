@@ -20,7 +20,7 @@ SECRET_TOKEN=yyyyy
 
 ## Adding a new secret
 
-1. Add the public key entry to `secrets/secrets.nix`:
+1. Add the public key entry to `secrets/agenix-rules.nix`:
 
 ```nix
 "service-name.age".publicKeys = [ kierank ];
