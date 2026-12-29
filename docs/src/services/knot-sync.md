@@ -2,7 +2,7 @@
 
 Mirrors Tangled knot repositories to GitHub.
 
-This is a **custom module**; it does not use mkService. Upstream knot 2 runs no repo hooks, so the knot here is patched (`patches/knot-post-receive-hook.patch`) to run the executable in `KNOT_POST_RECEIVE_HOOK` after every push and send its output back to the pusher.
+This is a **custom module**; it does not use mkService. Upstream knot 2 runs no repo hooks, so the knot here is patched (`patches/knot-post-receive-hook.patch`, with `patches/knot-acl-git-dir.patch` to find the repo on disk) to run the executable in `KNOT_POST_RECEIVE_HOOK` after every push and send its output back to the pusher.
 
 ## On push
 
@@ -15,9 +15,21 @@ remote:   main 58f65e3..1a2b3c4
 
 A ref GitHub refuses is shown in yellow with GitHub's reason, so secret-scanning blocks (GH013) are visible at push time. The knot kills the hook and everything it started after `hookTimeout` seconds; the push itself has landed either way.
 
+## Private repos
+
+The knot tells anonymous callers a private repo doesn't exist, so it passes the hook the repo's `KNOT_REPO_VISIBILITY`, `KNOT_REPO_OWNER` and `KNOT_REPO_NAME` instead.
+
+A private repo is pushed only if GitHub says its copy is private too. Otherwise nothing is sent and the pusher is told why:
+
+```
+remote: not mirrored to github.com/taciturnaxolotl/secret: this repo is private and that one is public
+```
+
+`GITHUB_TOKEN` must be able to see the private GitHub repo. The sweep never sees private repos, so one that missed a push catches up on the next.
+
 ## Sweep
 
-A `knot-sync` timer fast-forwards every repo every `sweepInterval`, for ref changes that never arrive as a push (fork and import creation) or a hook that failed. It keeps its own bare mirrors in `/var/lib/knot-sync/mirrors`, fetched over the knot's HTTP listener, so it never writes into the knot's repositories.
+A `knot-sync` timer fast-forwards every public repo every `sweepInterval`, for ref changes that never arrive as a push (fork and import creation) or a hook that failed. It keeps its own bare mirrors in `/var/lib/knot-sync/mirrors`, fetched over the knot's HTTP listener, so it never writes into the knot's repositories.
 
 Each repo's name and owner come from its `org.tangled.repo.manifest` record, read every time, so renames are followed automatically.
 

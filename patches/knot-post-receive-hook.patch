@@ -1,9 +1,9 @@
 diff --git a/src/hook.rs b/src/hook.rs
 new file mode 100644
-index 000000000..60c0721db
+index 000000000..c54e6323d
 --- /dev/null
 +++ b/src/hook.rs
-@@ -0,0 +1,260 @@
+@@ -0,0 +1,290 @@
 +//! Runs `KNOT_POST_RECEIVE_HOOK` after a push, git-hook style, and returns its stdout for the pusher.
 +//!
 +//! The hook runs in its own process group under coreutils `timeout`, which
@@ -15,8 +15,9 @@ index 000000000..60c0721db
 +use std::process::{Command, Stdio};
 +use std::time::Duration;
 +
-+use knot_git::RefUpdate;
-+use knot_types::{AccountDid, RepoDid};
++use knot_index::{Index, Resolved};
++use knot_storage::RefUpdate;
++use knot_types::{AccountDid, RepoDid, Visibility};
 +
 +const HOOK_ENV: &str = "KNOT_POST_RECEIVE_HOOK";
 +const TIMEOUT_ENV: &str = "KNOT_POST_RECEIVE_TIMEOUT_SECS";
@@ -26,11 +27,36 @@ index 000000000..60c0721db
 +const MAX_LINES: usize = 50;
 +const MAX_LINE_CHARS: usize = 500;
 +
++/// What the index knows of the repo. The hook can't ask over XRPC, where a private repo looks missing.
++#[derive(Default)]
++pub(crate) struct RepoIdentity(Vec<(&'static str, String)>);
++
++impl RepoIdentity {
++    /// Sets nothing while the index warms up, so the hook can tell "unknown" from "public".
++    pub(crate) fn of(index: &Index, repo: &RepoDid) -> Self {
++        let (Resolved::Ready(Some(visibility)), Resolved::Ready(Some(owned))) =
++            (index.visibility_of(repo), index.ownership_of(repo))
++        else {
++            return Self::default();
++        };
++        let visibility = match visibility {
++            Visibility::Public => "public",
++            Visibility::Private => "private",
++        };
++        Self(vec![
++            ("KNOT_REPO_VISIBILITY", visibility.to_string()),
++            ("KNOT_REPO_OWNER", owned.owner.as_str().to_string()),
++            ("KNOT_REPO_NAME", owned.rkey.as_str().to_string()),
++        ])
++    }
++}
++
 +pub(crate) struct HookPush {
 +    program: PathBuf,
 +    timeout: Duration,
 +    git_dir: PathBuf,
 +    repo: String,
++    identity: RepoIdentity,
 +    pusher: String,
 +    stdin: String,
 +}
@@ -39,6 +65,7 @@ index 000000000..60c0721db
 +    pub(crate) fn new(
 +        git_dir: &Path,
 +        repo: &RepoDid,
++        identity: RepoIdentity,
 +        pusher: &AccountDid,
 +        applied: &[RefUpdate],
 +    ) -> Option<Self> {
@@ -53,6 +80,7 @@ index 000000000..60c0721db
 +            timeout,
 +            git_dir: git_dir.to_path_buf(),
 +            repo: repo.as_str().to_string(),
++            identity,
 +            pusher: pusher.as_str().to_string(),
 +            stdin: hook_stdin(applied),
 +        })
@@ -112,6 +140,7 @@ index 000000000..60c0721db
 +        .env("GIT_DIR", &push.git_dir)
 +        .env("KNOT_REPO_DID", &push.repo)
 +        .env("KNOT_PUSHER_DID", &push.pusher)
++        .envs(push.identity.0.iter().map(|(key, value)| (key, value)))
 +        .stdin(Stdio::piped())
 +        .stdout(Stdio::piped())
 +        .stderr(Stdio::piped())
@@ -197,6 +226,7 @@ index 000000000..60c0721db
 +            timeout,
 +            git_dir: git_dir.to_path_buf(),
 +            repo: "did:plc:repo".to_string(),
++            identity: RepoIdentity(vec![("KNOT_REPO_VISIBILITY", "private".to_string())]),
 +            pusher: "did:plc:pusher".to_string(),
 +            stdin: "0000 1111 refs/heads/main\n".to_string(),
 +        }
@@ -213,13 +243,13 @@ index 000000000..60c0721db
 +        let dir = scratch("env");
 +        let hook = script(
 +            &dir,
-+            "read old new ref; echo \"$ref $old..$new $KNOT_REPO_DID $KNOT_PUSHER_DID\"; [ \"$(cd \"$GIT_DIR\" && pwd -P)\" = \"$(pwd -P)\" ] && echo here; echo noise >&2\n",
++            "read old new ref; echo \"$ref $old..$new $KNOT_REPO_DID $KNOT_PUSHER_DID $KNOT_REPO_VISIBILITY\"; [ \"$(cd \"$GIT_DIR\" && pwd -P)\" = \"$(pwd -P)\" ] && echo here; echo noise >&2\n",
 +        );
 +        let lines = run(Some(push(hook, &dir, DEFAULT_TIMEOUT))).await;
 +        assert_eq!(
 +            lines,
 +            [
-+                "refs/heads/main 0000..1111 did:plc:repo did:plc:pusher",
++                "refs/heads/main 0000..1111 did:plc:repo did:plc:pusher private",
 +                "here"
 +            ]
 +        );
@@ -265,53 +295,65 @@ index 000000000..60c0721db
 +    }
 +}
 diff --git a/src/lib.rs b/src/lib.rs
-index e11b3ff35..93c9a8869 100644
+index d22003dc4..178e4fa85 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -44,6 +44,8 @@ use std::cell::{Cell, RefCell};
+@@ -44,6 +44,8 @@ use std::cell::Cell;
  use std::sync::Arc;
  use std::time::Duration;
  
 +mod hook;
 +
- use knot_acl::{PushGrant, Recheck, Repos};
+ use knot_acl::{PushGrant, ReadGrant, Recheck, Repos};
  use knot_atproto::Atproto;
- use knot_cob::CobHome;
-@@ -207,8 +209,8 @@ pub async fn land<H: HttpTransport, C: Clock>(push: Push<'_, H, C>) -> Result<La
+ use knot_index::{Index, Resolved};
+@@ -223,14 +225,15 @@ pub async fn land<H: HttpTransport, C: Clock>(push: Push<'_, H, C>) -> Result<La
          Err(_) => return Err(PackError::Pack("receive-pack task panicked".to_string())),
      };
  
--    let (mut messages, replies) = match applied.is_empty() {
--        true => (Vec::new(), Vec::new()),
-+    let (mut messages, replies, post_hook) = match applied.is_empty() {
-+        true => (Vec::new(), Vec::new(), None),
-         false => {
-             let push_options = outcome.push_options.clone();
-             let did = repo_did.clone();
-@@ -237,20 +239,23 @@ pub async fn land<H: HttpTransport, C: Clock>(push: Push<'_, H, C>) -> Result<La
-                     pull.as_ref(),
-                     &catalog.push,
-                 ));
-+                let post_hook = hook::HookPush::new(repo.path(), &did, &pusher, &applied);
-                 let replies = match ref_surface.as_deref() {
-                     Some(project) => project.project(&repo, &did, &applied, &pusher, &push_options),
-                     None => Vec::new(),
-                 };
--                (messages.collect::<Vec<_>>(), replies)
-+                (messages.collect::<Vec<_>>(), replies, post_hook)
-             })
-         }
+-    let (mut messages, replies) = if applied.is_empty() {
+-        (Vec::new(), SpindleReplies::none())
++    let (mut messages, replies, post_hook) = if applied.is_empty() {
++        (Vec::new(), SpindleReplies::none(), None)
+     } else {
+         let did = repo_did.clone();
+         let catalog = Arc::clone(&catalog);
+         let knot = hostname.clone();
+         let repos = repos.clone();
+         let pushed = grant.read().clone();
++        let identity = hook::RepoIdentity::of(index, repo_did);
+         tokio::task::spawn_blocking(move || {
+             let updates: Vec<RefUpdate> = applied.iter().cloned().map(RefUpdate::from).collect();
+             if let Err(error) = parts.refs.adopt_head(&updates) {
+@@ -273,19 +276,28 @@ pub async fn land<H: HttpTransport, C: Clock>(push: Push<'_, H, C>) -> Result<La
+                 })
+                 .unwrap_or_default();
+             let messages = ack.into_iter().chain(pulls);
++            let post_hook = match repos.git_dir(&pushed) {
++                Ok(git_dir) => hook::HookPush::new(&git_dir, &did, identity, &pusher, &updates),
++                Err(error) => {
++                    tracing::warn!(repo = %did, %error, "no git dir, skipping the post-receive hook");
++                    None
++                }
++            };
+             let replies = match ref_surface.as_deref() {
+                 Some(project) => project.project(&pushed, &applied, &pusher, &push_options),
+                 None => SpindleReplies::none(),
+             };
+-            (messages.collect::<Vec<_>>(), replies)
++            (messages.collect::<Vec<_>>(), replies, post_hook)
+         })
          .await
          .unwrap_or_else(|error| {
              tracing::error!(repo = repo_did.as_str(), %error, "post-receive task panicked");
--            (Vec::new(), Vec::new())
-+            (Vec::new(), Vec::new(), None)
-         }),
+-            (Vec::new(), SpindleReplies::none())
++            (Vec::new(), SpindleReplies::none(), None)
+         })
      };
 -    messages.extend(spindle_messages(replies).await);
 +    let (hooked, spindle) = tokio::join!(hook::run(post_hook), spindle_messages(replies));
 +    messages.extend(hooked);
 +    messages.extend(spindle);
      maintenance.note_push(repo_did, PushBytes::new(body_len as u64));
-     Ok(Landed::Report(frame_report(
-         &outcome.report,
+     Ok(Landed::Report(frame_report(&report, &messages, side_band)))
+ }

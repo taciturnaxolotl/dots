@@ -1,0 +1,21 @@
+diff --git a/src/repos.rs b/src/repos.rs
+index 93523525c..dcb440a92 100644
+--- a/src/repos.rs
++++ b/src/repos.rs
+@@ -1,4 +1,4 @@
+-use std::path::Path;
++use std::path::{Path, PathBuf};
+ use std::sync::Arc;
+ 
+ use knot_backend::Backend;
+@@ -115,6 +115,10 @@ impl Repos {
+             .and_then(|repo| self.storage.open(repo))
+     }
+ 
++    pub fn git_dir(&self, grant: &ReadGrant) -> Result<PathBuf, GitError> {
++        self.layout.guarded_path(grant.repo())
++    }
++
+     pub fn maintained_parts(&self, repo: &RepoDid) -> Result<RepoParts, StorageError> {
+         self.parts(&ReadGrant::internal(repo.clone()))
+     }

@@ -192,23 +192,6 @@ in
               preauth_burst = 256;
             };
             contact.email = cfg.contactEmail;
-            # Lets tangled.org show private repos; copied in at creation, so existing ones keep their list.
-            sync.indexers = [
-              {
-                did = "did:web:mirror.tangled.network";
-                lxm = [
-                  "com.atproto.repo.describeRepo"
-                  "com.atproto.repo.getRecord"
-                  "com.atproto.repo.listRecords"
-                  "com.atproto.sync.getBlocks"
-                  "com.atproto.sync.getLatestCommit"
-                  "com.atproto.sync.getRepo"
-                  "org.tangled.space.listRepoOps"
-                  "org.tangled.space.listSpaces"
-                  "org.tangled.git.uploadPack"
-                ];
-              }
-            ];
             # Also holds social-record blobs, which foster handovers need.
             lfs.store_path = "${knotState}/lfs";
             messages.fetch.motd = cfg.knot.motd;

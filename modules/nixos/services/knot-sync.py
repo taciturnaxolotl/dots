@@ -5,6 +5,9 @@
 
 GitHub also gets its own commits (dependabot, release bots, merged PRs), so only fast-forwards
 happen by default; a force-push or delete is passed on leased on the SHA the knot replaced.
+
+Only the hook mirrors private repos, and only to a GitHub repo that is private too. The sweep reads
+the knot anonymously, so it never sees them.
 """
 
 import json
@@ -21,7 +24,8 @@ KNOT_URL = os.environ["KNOT_URL"].rstrip("/")
 OWNER_DID = os.environ["OWNER_DID"]
 GITHUB_USERNAME = os.environ["GITHUB_USERNAME"]
 GITHUB_URL = os.environ.get("GITHUB_URL", "https://github.com/{user}/{name}.git")
-EXCLUDE = set(filter(None, os.environ.get("EXCLUDE", "").split(",")))
+GITHUB_API = os.environ.get("GITHUB_API", "https://api.github.com")
+EXCLUDE = set(filter(None, os.environ.get("EXCLUDE", "").lower().split(",")))
 FETCH_REFSPECS = ["+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*"]
 FF_REFSPECS = ["refs/heads/*:refs/heads/*", "refs/tags/*:refs/tags/*"]
 # Reads the token from the environment so it never lands in argv or on disk.
@@ -62,6 +66,10 @@ class PushError(Exception):
         self.lines = remote_lines(stderr) or [line for line in stderr.splitlines() if line.strip()]
 
 
+class Skipped(Exception):
+    """Why a repo that is ours was not mirrored."""
+
+
 def knot_xrpc(method, **params):
     query = urllib.parse.urlencode({k: v for k, v in params.items() if v})
     with urllib.request.urlopen(f"{KNOT_URL}/xrpc/{method}?{query}", timeout=30) as response:
@@ -78,8 +86,13 @@ def hosted_repos():
             return
 
 
+def ours(owner, name):
+    # The hook gets a lowercased name for private repos; GitHub ignores case too.
+    return name if owner == OWNER_DID and name.lower() not in EXCLUDE else None
+
+
 def mirrored_name(did):
-    """The GitHub repo name for a knot repo, or None if it isn't ours to mirror."""
+    """The GitHub repo name for a public knot repo, or None if it isn't ours to mirror."""
     try:
         record = knot_xrpc(
             "com.atproto.repo.getRecord",
@@ -88,9 +101,26 @@ def mirrored_name(did):
     except urllib.error.HTTPError:
         return None
     declaration = record["value"]["declaration"]
-    if declaration["owner"] != OWNER_DID or declaration["name"] in EXCLUDE:
-        return None
-    return declaration["name"]
+    return ours(declaration["owner"], declaration["name"])
+
+
+def require_private_on_github(name):
+    """Raises Skipped unless GitHub says the repo is private, so a mirror can't publish one."""
+    request = urllib.request.Request(
+        f"{GITHUB_API}/repos/{GITHUB_USERNAME}/{name}",
+        headers={"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}", "Accept": "application/vnd.github+json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            private = json.load(response).get("private")
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            raise Skipped("it doesn't exist there, or the mirror's token can't see it") from error
+        raise Skipped(f"GitHub answered {error.code} when asked if it is private") from error
+    except (OSError, ValueError) as error:
+        raise Skipped("couldn't ask GitHub if it is private") from error
+    if private is not True:
+        raise Skipped("this repo is private and that one is public")
 
 
 def git(*args, cwd=None, check=True):
@@ -206,12 +236,23 @@ def render_failure(where, error):
 def hook():
     """Stdout goes back to the pusher; logging goes to stderr, which the knot logs."""
     edits = parse_edits(sys.stdin.read().splitlines())
-    name = mirrored_name(os.environ["KNOT_REPO_DID"])
+    # Unset while the knot's index warms up; a private repo then looks missing below.
+    visibility = os.environ.get("KNOT_REPO_VISIBILITY")
+    if visibility == "private":
+        name = ours(os.environ["KNOT_REPO_OWNER"], os.environ["KNOT_REPO_NAME"])
+    else:
+        name = mirrored_name(os.environ["KNOT_REPO_DID"])
+        if name is None and visibility is None:
+            print(f"{YELLOW}not mirrored:{RESET} {DIM}the knot is still starting, so push again in a minute{RESET}")
     if name is None or not edits:
         return
     where = f"github.com/{GITHUB_USERNAME}/{name}"
     try:
+        if visibility == "private":
+            require_private_on_github(name)
         lines = render(where, sync(os.environ["GIT_DIR"], name, edits))
+    except Skipped as reason:
+        lines = [f"{YELLOW}not mirrored to {where}:{RESET} {DIM}{reason}{RESET}"]
     except PushError as error:
         lines = render_failure(where, error)
     print("\n".join(lines))

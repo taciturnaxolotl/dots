@@ -34,8 +34,8 @@ in
   tangle-of-trust = fromInput "tangle-of-trust";
 
   # Lets the knot run a post-receive hook; see modules/nixos/services/knot-sync.nix.
-  # Tangled builds each crate separately (crate2nix), so the patch goes on
-  # knot-receive. Passing crateOverrides replaces tangled's own, so they are
+  # Tangled builds each crate separately (crate2nix), so each crate gets its own
+  # patch. Passing crateOverrides replaces tangled's own, so they are
   # repeated here from its nix/cargo-nix.nix; recheck them when bumping tangled.
   knot-rs = inputs.tangled.packages.${prev.stdenv.hostPlatform.system}.knot-rs.override {
     crateOverrides =
@@ -52,6 +52,7 @@ in
         lexicons = _: { TANGLED_LEXICONS_DIR = "${inputs.tangled}/lexicons"; };
         knot-lexicons = _: { TANGLED_LEXICONS_DIR = "${inputs.tangled}/lexicons"; };
         prost-protovalidate-types = _: { nativeBuildInputs = [ prev.buildPackages.protobuf ]; };
+        knot-acl = _: { patches = [ ../patches/knot-acl-git-dir.patch ]; };
         knot-receive = _: { patches = [ ../patches/knot-post-receive-hook.patch ]; };
       };
   };
