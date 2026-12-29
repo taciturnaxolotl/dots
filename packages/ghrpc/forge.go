@@ -36,7 +36,9 @@ func forges(cfg config, opts *options) []forge {
 				}
 				return ""
 			},
-			create: func() error { return createTangledRepo(cfg, opts.name, opts.description) },
+			create: func() error {
+				return createTangledRepo(cfg, opts.name, opts.description, opts.visibility == "private")
+			},
 		})
 	}
 

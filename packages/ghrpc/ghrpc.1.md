@@ -35,7 +35,7 @@ Run inside a repository that already has remotes, **ghrpc** creates nothing. It 
 : Make the repository public. This is the default.
 
 **--private**
-: Make the repository private.
+: Make the repository private on every forge it is created on. On Tangled only you and its collaborators can see it, and its declaration is kept out of your public PDS records. A Tangled repository can be made public later, but not private again. The run reports an error on the Tangled row if the knot does not support private repositories.
 
 **-g**, **--github-only**
 : Create on GitHub only. GitHub becomes **origin**.
@@ -139,6 +139,10 @@ A hardware repository, licensed for a module meant to be embedded in someone els
 A private scratch repository on GitHub only, no files:
 
     ghrpc scratch --github-only --private --template none
+
+A private repository on Tangled only:
+
+    ghrpc secret-plans --tangled-only --private
 
 Look at a template without creating anything:
 
