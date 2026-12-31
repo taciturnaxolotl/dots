@@ -212,6 +212,9 @@ in
     };
   };
 
+  # adds rex termininfo
+  programs.rex.enable = true;
+
   programs.zsh.shellAliases = {
     claude = "claude --append-system-prompt-file ~/.claude/append-system-prompt.md";
   };
