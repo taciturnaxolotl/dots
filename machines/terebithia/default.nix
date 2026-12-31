@@ -647,7 +647,7 @@ in
   atelier.services.pear = {
     enable = true;
     domain = "pear.dunkirk.sh";
-    healthUrl = "https://pear.dunkirk.sh";
+    healthUrl = "https://pear.dunkirk.sh/health";
     environment.FLARESOLVERR_URL = "${flaresolverr}/v1";
   };
 

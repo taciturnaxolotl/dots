@@ -765,11 +765,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1789869497,
-        "narHash": "sha256-HWRGpI0zvWZfR860cl+CH8mjisVRyyvqA/UM2p/Y6tU=",
+        "lastModified": 1798690308,
+        "narHash": "sha256-cW0fTdy3oij3/Um9FmJ22OZrXfmAfcpOKavyngq+FRA=",
         "owner": "taciturnaxolotl",
         "repo": "pear",
-        "rev": "d47dcc3bfffa1859414281aacda893d943aea0d9",
+        "rev": "e9e516cf52b9f7bd6ac5abb4681644f594dd06fa",
         "type": "github"
       },
       "original": {
