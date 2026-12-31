@@ -124,10 +124,6 @@ in
       file = ../../secrets/cachet.age;
       owner = "cachet";
     };
-    hn-alerts = {
-      file = ../../secrets/hn-alerts.age;
-      owner = "hn-alerts";
-    };
     "emojibot/hackclub" = {
       file = ../../secrets/emojibot/hackclub.age;
       owner = "emojibot-hackclub";
@@ -420,14 +416,6 @@ in
     repository = "https://github.com/taciturnaxolotl/cachet";
     secretsFile = config.age.secrets.cachet.path;
     healthUrl = "https://cachet.dunkirk.sh/health?detailed=true";
-  };
-
-  atelier.services.hn-alerts = {
-    enable = true;
-    domain = "hn.dunkirk.sh";
-    repository = "https://github.com/taciturnaxolotl/hn-alerts";
-    secretsFile = config.age.secrets.hn-alerts.path;
-    healthUrl = "https://hn.dunkirk.sh/health";
   };
 
   atelier.services.emojibot.instances = {

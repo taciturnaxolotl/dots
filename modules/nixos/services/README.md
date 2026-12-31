@@ -104,7 +104,7 @@ Services can be deployed via GitHub Actions using SSH over Tailscale.
          "action": "accept",
          "src": ["tag:ci"],
          "dst": ["tag:server"],
-         "users": ["cachet", "hn-alerts", "root"]
+         "users": ["cachet", "root"]
        }
      ]
      ```
@@ -198,7 +198,7 @@ jobs:
 
 ## Creating a New Service Module
 
-1. Copy an existing module (e.g., `cachet.nix` or `hn-alerts.nix`)
+1. Copy an existing module (e.g., `cachet.nix`)
 2. Update service name, user, and group
 3. Adjust environment variables as needed
 4. Add database initialization if required
@@ -209,4 +209,3 @@ jobs:
 ## Example Services
 
 - **cachet** - Slack emoji/profile cache
-- **hn-alerts** - Hacker News monitoring and alerts
