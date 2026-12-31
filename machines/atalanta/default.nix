@@ -21,12 +21,6 @@
   networking.hostName = "atalanta";
   networking.localHostName = "atalanta";
 
-  atelier.machine = {
-    enable = true;
-    type = "client";
-    tailscaleHost = "atalanta";
-  };
-
   # Homebrew casks managed declaratively
   homebrew = {
     enable = true;

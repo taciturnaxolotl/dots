@@ -329,12 +329,6 @@
           self.nixosConfigurations
           self.darwinConfigurations
         ];
-        extraMachines = {
-          everseen = {
-            type = "client";
-            tailscaleHost = "everseen";
-          };
-        };
         lib = nixpkgs.lib;
       };
 
