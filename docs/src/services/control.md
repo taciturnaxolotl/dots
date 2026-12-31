@@ -1,6 +1,6 @@
 # control
 
-Admin dashboard for Caddy feature toggles. Provides a web UI to enable/disable paths on other services (e.g. blocking player tracking on the map).
+Admin dashboard for Caddy feature toggles. Provides a web UI to enable/disable paths on other services (e.g. blocking live updates on an app).
 
 **Domain:** `control.dunkirk.sh` · **Port:** 3010 · **Runtime:** bun
 
@@ -11,18 +11,18 @@ Admin dashboard for Caddy feature toggles. Provides a web UI to enable/disable p
 Defines per-domain feature flags that control blocks paths and redacts JSON fields.
 
 ```nix
-atelier.services.control.flags."map.dunkirk.sh" = {
-  name = "Map";
+atelier.services.control.flags."app.dunkirk.sh" = {
+  name = "App";
   flags = {
-    "block-tracking" = {
-      name = "Block Player Tracking";
-      description = "Disable real-time player location updates";
+    "block-live" = {
+      name = "Block Live Updates";
+      description = "Disable real-time updates";
       paths = [
         "/sse"
         "/sse/*"
-        "/tiles/*/markers/pl3xmap_players.json"
+        "/api/*/live.json"
       ];
-      redact."/tiles/settings.json" = [ "players" ];
+      redact."/api/settings.json" = [ "users" ];
     };
   };
 };

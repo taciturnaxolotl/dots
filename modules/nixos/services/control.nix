@@ -81,15 +81,15 @@ let
         description = "Services and their flags";
         example = lib.literalExpression ''
           {
-            "map.dunkirk.sh" = {
-              name = "Map";
+            "app.dunkirk.sh" = {
+              name = "App";
               flags = {
-                "block-tracking" = {
-                  name = "Block Player Tracking";
-                  description = "Disable real-time player location updates";
-                  paths = [ "/sse" "/tiles/world/markers/pl3xmap_players.json" ];
+                "block-live" = {
+                  name = "Block Live Updates";
+                  description = "Disable real-time updates";
+                  paths = [ "/sse" "/api/live.json" ];
                   redact = {
-                    "/tiles/settings.json" = [ "players" ];
+                    "/api/settings.json" = [ "users" ];
                   };
                 };
               };

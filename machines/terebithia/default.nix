@@ -99,7 +99,6 @@ in
     # misc
     fastfetch
     git
-    mcrcon
   ];
 
   programs.nh = {
@@ -325,46 +324,6 @@ in
     globalConfig = ''
       order rate_limit before basicauth
     '';
-    virtualHosts."map.dunkirk.sh" = {
-      extraConfig = ''
-        tls {
-          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
-        }
-        header {
-          Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
-        }
-
-        # Kill-check for protected endpoints via control panel
-        @protected path /sse /sse/* /tiles/*/markers/pl3xmap_players.json
-        handle @protected {
-          reverse_proxy localhost:3010 {
-            rewrite /kill-check
-            header_up X-Orig-Host {host}
-            header_up X-Orig-Path {path}
-
-            @allowed status 200
-            handle_response @allowed {
-              reverse_proxy localhost:8084
-            }
-            handle_response {
-              respond "Temporarily disabled" 503
-            }
-          }
-        }
-
-        # Proxy settings.json through control to conditionally redact fields
-        handle /tiles/settings.json {
-          reverse_proxy localhost:3010 {
-            rewrite /proxy/settings.json
-            header_up X-Orig-Host {host}
-            header_up X-Orig-Path {path}
-            header_up X-Backend-Url http://localhost:8084{path}
-          }
-        }
-
-        reverse_proxy localhost:8084
-      '';
-    };
     # kloe's HTML artifacts, run on a host that owns nothing: one path, and no
     # to everything else.
     virtualHosts."artifactory.dunkirk.sh" = {
@@ -536,22 +495,6 @@ in
     repository = "https://github.com/taciturnaxolotl/control";
     secretsFile = config.age.secrets.control.path;
     healthUrl = "https://control.dunkirk.sh/health";
-
-    flags."map.dunkirk.sh" = {
-      name = "Map";
-      flags = {
-        "block-tracking" = {
-          name = "Block Player Tracking";
-          description = "Disable real-time player location updates";
-          paths = [
-            "/sse"
-            "/sse/*"
-            "/tiles/*/markers/pl3xmap_players.json"
-          ];
-          redact."/tiles/settings.json" = [ "players" ];
-        };
-      };
-    };
   };
 
   atelier.services.traverse = {
