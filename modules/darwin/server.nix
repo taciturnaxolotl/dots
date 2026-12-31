@@ -46,7 +46,7 @@ in
           "3bd68ef979a42070a44f8d82c205cfd8e8cca425d91253ec2c10a88179bb34aa"
         ];
         text = ''
-          extra-substituters = http://prattle:8091/dots
+          extra-substituters = ${stoker.cacheUrl}/dots
           fallback = true
           extra-trusted-public-keys = dots:Mgol9jjaoUcN6pfgLetO3fe/JAm/fVpKXYBZaQ1MhFM=
           extra-trusted-users = kierank
