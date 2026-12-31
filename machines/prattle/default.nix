@@ -844,6 +844,14 @@ in
     environmentFile = config.age.secrets.atticd-env.path;
     settings.listen = "[::]:8091";
   };
+  # Attic never gives SQLite statistics, so every uploaded chunk scans the whole
+  # chunk table: https://github.com/zhaofengli/attic/issues/377
+  systemd.services.atticd.serviceConfig.ExecStartPre =
+    "-"
+    + pkgs.writeShellScript "atticd-analyze" ''
+      db=/var/lib/atticd/server.db
+      [ ! -f "$db" ] || ${lib.getExe pkgs.sqlite} "$db" 'ANALYZE;'
+    '';
 
   atelier.stoker.coordinator = true;
 
