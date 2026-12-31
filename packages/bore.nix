@@ -17,7 +17,7 @@ buildGoModule (finalAttrs: {
 
   src = ./bore;
 
-  vendorHash = "sha256-j5W+7iMzx0nDNVCTKbY8+4IJHzOOUqMlYWn1JjUlbrc=";
+  vendorHash = "sha256-ln38Ed5aRCXlwZUxM6nktGvFQb5cwypDv1pqCQnso9w=";
 
   nativeBuildInputs = [
     installShellFiles

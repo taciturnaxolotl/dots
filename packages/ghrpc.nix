@@ -21,7 +21,7 @@ buildGoModule (finalAttrs: {
 
   src = ./ghrpc;
 
-  vendorHash = "sha256-MrzBMTbq2bwesWENSDR9PI2wfw76uw+9a0yOYoavu9Y=";
+  vendorHash = "sha256-JL9EkUtWz8xpJd7cZA++1RIcF3+UwfJ46FWHC4IHxuY=";
 
   nativeBuildInputs = [
     installShellFiles
