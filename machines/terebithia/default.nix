@@ -164,6 +164,15 @@ in
       owner = "herald";
       mode = "0400";
     };
+    canvas-mcp = {
+      file = ../../secrets/canvas-mcp.age;
+      owner = "canvas-mcp";
+    };
+    canvas-mcp-dkim = {
+      file = ../../secrets/canvas-mcp-dkim.age;
+      owner = "canvas-mcp";
+      mode = "0400";
+    };
     cedarlogic = {
       file = ../../secrets/cedarlogic.age;
       owner = "cedarlogic";
@@ -501,6 +510,17 @@ in
       };
     };
     secretsFile = config.age.secrets.herald.path;
+  };
+
+  atelier.services.canvas-mcp = {
+    enable = true;
+    domain = "canvas.dunkirk.sh";
+    repository = "https://github.com/taciturnaxolotl/canvas-mcp";
+    secretsFile = config.age.secrets.canvas-mcp.path;
+    healthUrl = "https://canvas.dunkirk.sh/health?detailed=true";
+    environment = {
+      DKIM_PRIVATE_KEY_FILE = "${config.age.secrets.canvas-mcp-dkim.path}";
+    };
   };
 
   atelier.services.cedarlogic = {
