@@ -6,8 +6,6 @@
   ...
 }:
 let
-  mkRateLimit = import ../../modules/lib/mkRateLimit.nix;
-
   # prattle already runs flaresolverr as a native service, and reaches this box
   # over the tailnet. Everything here points at that one instead of a second
   # copy in docker: same work, off the two cores that also serve every vhost.
@@ -298,8 +296,8 @@ in
   # this just stops them burning CPU and filling the journal.
   atelier.security.fail2ban.enable = true;
 
-  # Every vhost here except integrand is proxied, so the socket's address is a
-  # Cloudflare machine and {client_ip} needs the headers to mean the visitor.
+  # Many vhosts here are proxied, so the socket's address is a Cloudflare
+  # machine and {client_ip} needs the headers to mean the visitor.
   atelier.caddy.trustCloudflare = true;
 
   services.tailscale = {
@@ -887,34 +885,6 @@ in
 
   # PhotoPrism runs on prattle, next to the pool its originals live on.
   services.caddy.virtualHosts."photos.dunkirk.sh".extraConfig = proxyTo "prattle:2342";
-
-  # ── Beef reverse proxy (over Tailscale) ──────────────────────────────
-  # integrand serves its own landing page, so there is only one thing to proxy.
-  services.caddy.virtualHosts."integrand.dunkirk.sh" = {
-    extraConfig = ''
-      tls {
-        dns cloudflare {env.CLOUDFLARE_API_TOKEN}
-      }
-      header {
-        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
-      }
-
-      # /v1/snip runs a model on beef's CPU for whoever asks, so meter the API
-      # and leave the page alone.
-      @api path /v1/*
-      ${mkRateLimit {
-        zone = "integrand_api";
-        events = 20;
-        matcher = "@api";
-      }}
-
-      request_body {
-        max_size 2MB
-      }
-
-      reverse_proxy beef:8765
-    '';
-  };
 
   swapDevices = [
     {
