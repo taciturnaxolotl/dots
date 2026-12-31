@@ -6,10 +6,17 @@
 }:
 {
   imports = [
+    ../../modules/nixos/nix-cache.nix
     ./home-manager.nix
     (inputs.import-tree ../../modules/shared)
     ../../modules/darwin/defaults.nix
   ];
+
+  # shorter connect timeouts
+  nix.settings = {
+    connect-timeout = 5;
+    download-attempts = 3;
+  };
 
   networking.hostName = "atalanta";
   networking.localHostName = "atalanta";
