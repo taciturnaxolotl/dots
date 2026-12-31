@@ -227,6 +227,11 @@ in
           }
         ];
 
+        atelier.alerts.jobs = {
+          restic-prune = 8 * 24;
+        }
+        // lib.mapAttrs' (name: _: lib.nameValuePair "restic-backups-${name}" 28) enabledBackups;
+
         # Create restic backup jobs for each service (auto + manual)
         services.restic.backups = lib.mapAttrs mkBackupJob enabledBackups;
 

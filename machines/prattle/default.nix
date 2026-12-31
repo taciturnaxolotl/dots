@@ -474,6 +474,10 @@ in
   # Left to their timer: a deploy that restarts one waits the hours it takes, then times out and rolls back.
   systemd.services.bcachefs-scrub-root.restartIfChanged = false;
   systemd.services.bcachefs-scrub-storage.restartIfChanged = false;
+  atelier.alerts.jobs = {
+    bcachefs-scrub-root = 8 * 24;
+    bcachefs-scrub-storage = 8 * 24;
+  };
 
   services.smartd = {
     enable = true;

@@ -123,6 +123,9 @@ in
   "atticd-env.age".publicKeys = [
     kierank
   ];
+  "infra-report.age".publicKeys = [
+    kierank
+  ];
   "attic-push.age".publicKeys = [
     kierank
   ];

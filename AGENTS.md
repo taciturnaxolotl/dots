@@ -143,6 +143,10 @@ nix flake update trash-guides   # new names for `movies.quality` and `shows.qual
 
 `atelier.dashboard` (`modules/nixos/services/dashboard/`) is the page at http://prattle. A service adds its own tile beside where it is enabled: `atelier.dashboard.apps.<name>.port`.
 
+## Alerts
+
+infra.dunkirk.sh (the `status` repo) emails about lasting problems. `modules/nixos/services/alerts/` reports each NixOS server's failed units to it every 5 minutes. For a timer that must not be missed, set `atelier.alerts.jobs.<unit> = <max hours between runs>`; restic backups are added automatically.
+
 ## Secrets Management
 
 - **Tool**: agenix, run from inside `secrets/`: `cd secrets && agenix -e <name>.age`
