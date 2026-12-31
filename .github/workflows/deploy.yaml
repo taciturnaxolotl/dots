@@ -66,6 +66,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
 
     steps:
       - uses: actions/checkout@v6
@@ -122,8 +125,9 @@ jobs:
       - name: Deploy fleet via stoker
         env:
           STOKER_COORDINATOR: prattle.forest-regulus.ts.net:7420
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          stoker deploy --rev "${{ github.sha }}" --fallback-direct --push-cache \
+          stoker deploy --rev "${{ github.sha }}" --fallback-direct --push-cache --github-deployments \
             --nodes-file lib/deploy-targets.json \
             --repo-url "https://github.com/${{ github.repository }}.git"
 
