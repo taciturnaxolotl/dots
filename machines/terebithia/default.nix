@@ -155,10 +155,6 @@ in
       file = ../../secrets/l4.age;
       owner = "l4";
     };
-    control = {
-      file = ../../secrets/control.age;
-      owner = "control";
-    };
     herald = {
       file = ../../secrets/herald.age;
       owner = "herald";
@@ -487,14 +483,6 @@ in
     repository = "https://github.com/taciturnaxolotl/l4";
     secretsFile = config.age.secrets.l4.path;
     healthUrl = "https://l4.dunkirk.sh/health";
-  };
-
-  atelier.services.control = {
-    enable = true;
-    domain = "control.dunkirk.sh";
-    repository = "https://github.com/taciturnaxolotl/control";
-    secretsFile = config.age.secrets.control.path;
-    healthUrl = "https://control.dunkirk.sh/health";
   };
 
   atelier.services.traverse = {

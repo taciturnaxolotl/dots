@@ -57,9 +57,6 @@ in
   "l4.age".publicKeys = [
     kierank
   ];
-  "control.age".publicKeys = [
-    kierank
-  ];
   "kloe.age".publicKeys = [
     kierank
   ];
