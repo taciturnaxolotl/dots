@@ -5,13 +5,15 @@
 > [!CAUTION]
 > These dots are highly prone to change / breakage.
 >
-> ~I am not a nix os expert (this is my first time touching nix), so I'm not sure if this will work or not. I'm just trying to get my dots up on github :3
+> ~I am not a nix os expert (this is my first time touching nix), so I'm not sure if this will work or not. I'm just trying to get my dots up on github :3~
 >
-> After `797` days of these dots being in constant operation, many many rebuilds, and `1168` commits these dots have been rock solid and I have no complaints.
+> After `892` days of these dots being in constant operation, many many rebuilds, and `1314` commits these dots have been rock solid and I have no complaints.
 
 ## Documentation
 
 Semi up-to-date documentation lives in the [mdbook](https://dots.dunkirk.sh) but the most reliable docs are just the config itself. Uptime stats are served at [infra.dunkirk.sh](https://infra.dunkirk.sh).
+
+The canonical repo for this is hosted on tangled over at [`https://tangled.org/dunkirk.sh/dots`](https://tangled.org/dunkirk.sh/dots)
 
 ### Quick start
 
@@ -50,7 +52,7 @@ deploy .#terebithia
 
 ## Credits
 
-Thanks a bunch to the following people for their dots, configs, and general inspiration which i've shamelessly stolen from:
+Thanks a bunch to the following people for their dots, configs, and general inspiration; y'all are awesome :)
 
 - [NixOS/nixos-hardware](https://github.com/NixOS/nixos-hardware)
 - [hyprland-community/hyprnix](https://github.com/hyprland-community/hyprnix)
@@ -69,10 +71,6 @@ Thanks a bunch to the following people for their dots, configs, and general insp
 - [gtk with home manager](https://hoverbear.org/blog/declarative-gnome-configuration-in-nixos/)
 - [setting up the proper portals](https://github.com/NixOS/nixpkgs/issues/274554)
 - [tuigreet setup](https://github.com/sjcobb2022/nixos-config/blob/29077cee1fc82c5296908f0594e28276dacbe0b0/hosts/common/optional/greetd.nix)
-
-## License
-
-The code is licensed under `MIT`! That means MIT allows for free use, modification, and distribution of the software, requiring only that the original copyright notice and disclaimer are included in copies. All artwork and images are copyright reserved but may be used with proper attribution to the authors.
 
 <p align="center">
         <img src="https://raw.githubusercontent.com/taciturnaxolotl/carriage/master/.github/images/line-break.svg" />
