@@ -72,7 +72,6 @@ in
         jellyfin = {
           apiKeyFile = "/run/jellyfin.key";
           scanEvery = 6;
-          trakt = true;
           encoding.EnableTonemapping = true;
         };
       };
@@ -114,12 +113,11 @@ in
         )["AccessToken"]
         machine.succeed(f"printf %s {token} > /run/jellyfin.key")
 
-    with subtest("jellyfin loads its plugins"):
-        # Their tasks, since /Plugins calls one Active even when Jellyfin has refused to load it.
-        for task in ("TraktSyncLibraryTask", "ExtractSubtitles"):
-            machine.wait_until_succeeds(
-                f"curl -sf {J}/ScheduledTasks -H 'Authorization: MediaBrowser Token=\"{token}\"' | grep '\"Key\":\"{task}\"' >/dev/null", timeout=300
-            )
+    with subtest("jellyfin loads its plugin"):
+        # Its task, since /Plugins calls one Active even when Jellyfin has refused to load it.
+        machine.wait_until_succeeds(
+            f"curl -sf {J}/ScheduledTasks -H 'Authorization: MediaBrowser Token=\"{token}\"' | grep '\"Key\":\"ExtractSubtitles\"' >/dev/null", timeout=300
+        )
 
     with subtest("a diff changes nothing"):
         out = machine.succeed("media-settings diff 2>&1")
@@ -188,10 +186,10 @@ in
         assert status != 0 and "radarr: FAILED" in out and "prowlarr: FAILED" not in out and "sonarr: FAILED" not in out
 
     with subtest("a plugin jellyfin has updated is left alone"):
-        plugins = "/var/lib/jellyfin/plugins"
-        machine.succeed("systemctl stop jellyfin", f"mv {plugins}/Trakt_33.0.0.0 {plugins}/Trakt_99.0.0.0", "systemctl start jellyfin")
-        machine.succeed(f"test -d {plugins}/Trakt_99.0.0.0")
-        machine.fail(f"test -e {plugins}/Trakt_33.0.0.0")
+        plugin = "/var/lib/jellyfin/plugins/Subtitle Extract"
+        machine.succeed("systemctl stop jellyfin", f"mv '{plugin}_8.0.0.0' '{plugin}_99.0.0.0'", "systemctl start jellyfin")
+        machine.succeed(f"test -d '{plugin}_99.0.0.0'")
+        machine.fail(f"test -e '{plugin}_8.0.0.0'")
         machine.fail("journalctl -u jellyfin | grep -E \"couldn't install|command not found\"")
   '';
 }

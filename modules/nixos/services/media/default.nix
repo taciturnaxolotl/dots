@@ -276,26 +276,16 @@ let
   isNixarrs = path: nixarr && dirOf path == keyFolder;
   credential = path: "${lib.replaceStrings [ "/" ] [ "_" ] path}:${path}";
 
-  # --- Jellyfin's plugins -------------------------------------------------------------------------------------------
+  # --- Jellyfin's Subtitle Extract plugin ---------------------------------------------------------------------------
 
   extracts = cfg.jellyfin.enable && cfg.subtitles.extractAt != null;
-  fetchPlugin =
-    slug: version: hash:
-    pkgs.fetchzip {
-      pname = "jellyfin-plugin-${slug}";
-      inherit version hash;
-      url = "https://repo.jellyfin.org/files/plugin/${slug}/${slug}_${version}.zip";
-      stripRoot = false;
-    };
-  plugins =
-    lib.optionalAttrs extracts {
-      "Subtitle Extract" =
-        fetchPlugin "subtitle-extract" "8.0.0.0"
-          "sha256-38CrbKSjizHNSkQ2IrcWcQE1YeUfVN0ZZsjCDhV0/CM=";
-    }
-    // lib.optionalAttrs (cfg.jellyfin.enable && cfg.jellyfin.trakt) {
-      Trakt = fetchPlugin "trakt" "33.0.0.0" "sha256-tRee0QFRJ9zViJxBZaW4CwSL83v1PaZqMEml/XVPMhc=";
-    };
+  plugin = pkgs.fetchzip rec {
+    pname = "jellyfin-plugin-subtitle-extract";
+    version = "8.0.0.0";
+    url = "https://repo.jellyfin.org/files/plugin/subtitle-extract/subtitle-extract_${version}.zip";
+    hash = "sha256-38CrbKSjizHNSkQ2IrcWcQE1YeUfVN0ZZsjCDhV0/CM=";
+    stripRoot = false;
+  };
 
   apply = pkgs.writers.writePython3Bin "media-settings-apply" {
     flakeIgnore = [ "E501" ];
@@ -444,15 +434,6 @@ in
         example = 12;
         description = "Hours between library scans.";
       };
-      trakt = mkOption {
-        type = types.bool;
-        default = false;
-        description = ''
-          Install the Trakt plugin, which sends what is watched and, unless turned off there, what is in the library.
-          An administrator links each user's account on the plugin's page in Jellyfin, which keeps the tokens.
-          Turning this off doesn't remove the plugin.
-        '';
-      };
       encoding = freeform "Transcoding settings, by the names in encoding.xml. Others keep what Jellyfin has.";
     };
   };
@@ -511,32 +492,19 @@ in
         wants = map (name: "${name}.service") keyUnits;
       };
 
-      # Installed only if missing, as Jellyfin updates its own plugins. One that fails doesn't keep Jellyfin down.
-      jellyfin.preStart = lib.mkIf (plugins != { }) (
-        ''
-          data=${lib.escapeShellArg config.services.jellyfin.dataDir}
-          install_plugin() {
-            local have=("$data/plugins/$1_"*)
-            if [ -e "''${have[0]}" ]; then return; fi
-            # Moved into place whole, so a copy cut short is tried again.
-            rm -rf "$data/.plugin-staging" &&
-              mkdir -p "$data/plugins" "$data/.plugin-staging" &&
-              install -m664 -t "$data/.plugin-staging" "$3"/* &&
-              mv -T "$data/.plugin-staging" "$data/plugins/$1_$2"
-          }
-        ''
-        + lib.concatStrings (
-          lib.mapAttrsToList (name: plugin: ''
-            install_plugin ${
-              lib.escapeShellArgs [
-                name
-                plugin.version
-                plugin
-              ]
-            } || echo "couldn't install the ${name} plugin" >&2
-          '') plugins
-        )
-      );
+      # Installed only if missing, as Jellyfin updates its own plugins. Failing to doesn't keep Jellyfin down.
+      jellyfin.preStart = lib.mkIf extracts ''
+        data=${lib.escapeShellArg config.services.jellyfin.dataDir}
+        have=("$data/plugins/Subtitle Extract_"*)
+        if [ ! -e "''${have[0]}" ]; then
+          # Moved into place whole, so a copy cut short is tried again.
+          rm -rf "$data/.plugin-staging" &&
+            mkdir -p "$data/plugins" "$data/.plugin-staging" &&
+            install -m664 -t "$data/.plugin-staging" ${plugin}/* &&
+            mv -T "$data/.plugin-staging" "$data/plugins/Subtitle Extract_${plugin.version}" ||
+            echo "couldn't install the Subtitle Extract plugin" >&2
+        fi
+      '';
     }
     # Waiting for an app that never answers would otherwise have no end, and a deploy must not be what waits.
     // lib.genAttrs keyUnits (_: {

@@ -62,7 +62,6 @@ in
     jellyfin = {
       apiKeyFile = secrets."media/jellyfin".path;
       scanEvery = 12;
-      trakt = true;
       libraries.Videos = {
         type = "homevideos";
         paths = [ "/storage/media/library/videos" ];
