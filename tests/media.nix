@@ -58,7 +58,10 @@ in
           Knaben.cloudflare = true;
           TorrentsCSV.priority = 40;
         };
-        subtitles.providers = [ "gestdown" ];
+        subtitles = {
+          providers = [ "gestdown" ];
+          extractAt = "04:30";
+        };
         sonarr = {
           apiKeyFile = "/etc/key";
           settings.naming.renameEpisodes = true;
@@ -69,6 +72,7 @@ in
         jellyfin = {
           apiKeyFile = "/run/jellyfin.key";
           scanEvery = 6;
+          trakt = true;
           encoding.EnableTonemapping = true;
         };
       };
@@ -109,6 +113,13 @@ in
             machine.succeed(f"curl -sf {J}/Users/AuthenticateByName -H 'Authorization: {CLIENT}' -H 'Content-Type: application/json' -d '{{\"Username\":\"root\",\"Pw\":\"root\"}}'")
         )["AccessToken"]
         machine.succeed(f"printf %s {token} > /run/jellyfin.key")
+
+    with subtest("jellyfin loads its plugins"):
+        # Their tasks, since /Plugins calls one Active even when Jellyfin has refused to load it.
+        for task in ("TraktSyncLibraryTask", "ExtractSubtitles"):
+            machine.wait_until_succeeds(
+                f"curl -sf {J}/ScheduledTasks -H 'Authorization: MediaBrowser Token=\"{token}\"' | grep '\"Key\":\"{task}\"' >/dev/null", timeout=300
+            )
 
     with subtest("a diff changes nothing"):
         out = machine.succeed("media-settings diff 2>&1")

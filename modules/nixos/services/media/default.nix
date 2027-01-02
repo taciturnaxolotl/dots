@@ -276,16 +276,26 @@ let
   isNixarrs = path: nixarr && dirOf path == keyFolder;
   credential = path: "${lib.replaceStrings [ "/" ] [ "_" ] path}:${path}";
 
-  # --- Jellyfin's Subtitle Extract plugin ---------------------------------------------------------------------------
+  # --- Jellyfin's plugins -------------------------------------------------------------------------------------------
 
   extracts = cfg.jellyfin.enable && cfg.subtitles.extractAt != null;
-  plugin = pkgs.fetchzip rec {
-    pname = "jellyfin-plugin-subtitle-extract";
-    version = "8.0.0.0";
-    url = "https://repo.jellyfin.org/files/plugin/subtitle-extract/subtitle-extract_${version}.zip";
-    hash = "sha256-38CrbKSjizHNSkQ2IrcWcQE1YeUfVN0ZZsjCDhV0/CM=";
-    stripRoot = false;
-  };
+  fetchPlugin =
+    slug: version: hash:
+    pkgs.fetchzip {
+      pname = "jellyfin-plugin-${slug}";
+      inherit version hash;
+      url = "https://repo.jellyfin.org/files/plugin/${slug}/${slug}_${version}.zip";
+      stripRoot = false;
+    };
+  plugins =
+    lib.optionalAttrs extracts {
+      "Subtitle Extract" =
+        fetchPlugin "subtitle-extract" "8.0.0.0"
+          "sha256-38CrbKSjizHNSkQ2IrcWcQE1YeUfVN0ZZsjCDhV0/CM=";
+    }
+    // lib.optionalAttrs (cfg.jellyfin.enable && cfg.jellyfin.trakt) {
+      Trakt = fetchPlugin "trakt" "33.0.0.0" "sha256-tRee0QFRJ9zViJxBZaW4CwSL83v1PaZqMEml/XVPMhc=";
+    };
 
   apply = pkgs.writers.writePython3Bin "media-settings-apply" {
     flakeIgnore = [ "E501" ];
@@ -434,6 +444,15 @@ in
         example = 12;
         description = "Hours between library scans.";
       };
+      trakt = mkOption {
+        type = types.bool;
+        default = false;
+        description = ''
+          Install the Trakt plugin, which sends what is watched and, unless turned off there, what is in the library.
+          An administrator links each user's account on the plugin's page in Jellyfin, which keeps the tokens.
+          Turning this off doesn't remove the plugin.
+        '';
+      };
       encoding = freeform "Transcoding settings, by the names in encoding.xml. Others keep what Jellyfin has.";
     };
   };
@@ -492,24 +511,31 @@ in
         wants = map (name: "${name}.service") keyUnits;
       };
 
-      # Installed only if missing: Jellyfin updates its own plugins, and loads them only as it starts.
-      jellyfin-subtitle-extract = lib.mkIf extracts {
-        description = "Install jellyfin's Subtitle Extract plugin";
-        wantedBy = [ "jellyfin.service" ];
-        before = [ "jellyfin.service" ];
-        unitConfig.RequiresMountsFor = config.services.jellyfin.dataDir;
-        # Tried again at every start, as a new Jellyfin has no plugin folder until it has run once.
-        serviceConfig.Type = "oneshot";
-        script = ''
-          plugins=${lib.escapeShellArg "${config.services.jellyfin.dataDir}/plugins"}
-          # Jellyfin makes this on first run.
-          if [ -d "$plugins" ] && ! compgen -G "$plugins/Subtitle Extract_*" >/dev/null; then
-            install -Dm664 -o ${config.services.jellyfin.user} -g ${config.services.jellyfin.group} \
-              -t "$plugins/Subtitle Extract_${plugin.version}" ${plugin}/*
-            chown ${config.services.jellyfin.user}:${config.services.jellyfin.group} "$plugins/Subtitle Extract_${plugin.version}"
-          fi
-        '';
-      };
+      # Installed only if missing, as Jellyfin updates its own plugins. One that fails doesn't keep Jellyfin down.
+      jellyfin.preStart = lib.mkIf (plugins != { }) (
+        ''
+          data=${lib.escapeShellArg config.services.jellyfin.dataDir}
+          install_plugin() {
+            if compgen -G "$data/plugins/$1_*" >/dev/null; then return; fi
+            # Moved into place whole, so a copy cut short is tried again.
+            rm -rf "$data/.plugin-staging" &&
+              mkdir -p "$data/plugins" "$data/.plugin-staging" &&
+              install -m664 -t "$data/.plugin-staging" "$3"/* &&
+              mv -T "$data/.plugin-staging" "$data/plugins/$1_$2"
+          }
+        ''
+        + lib.concatStrings (
+          lib.mapAttrsToList (name: plugin: ''
+            install_plugin ${
+              lib.escapeShellArgs [
+                name
+                plugin.version
+                plugin
+              ]
+            } || echo "couldn't install the ${name} plugin" >&2
+          '') plugins
+        )
+      );
     }
     # Waiting for an app that never answers would otherwise have no end, and a deploy must not be what waits.
     // lib.genAttrs keyUnits (_: {
