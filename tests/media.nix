@@ -186,5 +186,12 @@ in
         status, out = machine.execute("media-settings diff 2>&1")
         print(out)
         assert status != 0 and "radarr: FAILED" in out and "prowlarr: FAILED" not in out and "sonarr: FAILED" not in out
+
+    with subtest("a plugin jellyfin has updated is left alone"):
+        plugins = "/var/lib/jellyfin/plugins"
+        machine.succeed("systemctl stop jellyfin", f"mv {plugins}/Trakt_33.0.0.0 {plugins}/Trakt_99.0.0.0", "systemctl start jellyfin")
+        machine.succeed(f"test -d {plugins}/Trakt_99.0.0.0")
+        machine.fail(f"test -e {plugins}/Trakt_33.0.0.0")
+        machine.fail("journalctl -u jellyfin | grep -E \"couldn't install|command not found\"")
   '';
 }

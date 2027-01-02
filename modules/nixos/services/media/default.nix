@@ -516,7 +516,8 @@ in
         ''
           data=${lib.escapeShellArg config.services.jellyfin.dataDir}
           install_plugin() {
-            if compgen -G "$data/plugins/$1_*" >/dev/null; then return; fi
+            local have=("$data/plugins/$1_"*)
+            if [ -e "''${have[0]}" ]; then return; fi
             # Moved into place whole, so a copy cut short is tried again.
             rm -rf "$data/.plugin-staging" &&
               mkdir -p "$data/plugins" "$data/.plugin-staging" &&
